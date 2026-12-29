@@ -1577,11 +1577,190 @@
         padding-left: 15px;
       }
     }
+
+    /* === Unobstructed Stacked Layout: 3D Diorama Band ABOVE Editorial Cards === */
+    #diorama-showcase {
+      position: relative;
+      margin-top: 56px;
+      width: 100%;
+      height: clamp(460px, 70vh, 720px);
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      overflow: hidden;
+      transition: height 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    body.diorama-focus #diorama-showcase {
+      height: calc(100vh - 56px);
+    }
+    #stage-wrap {
+      position: absolute !important;
+      inset: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      z-index: 1 !important;
+      border-bottom: none !important;
+    }
+    #layer-pins {
+      position: absolute !important;
+      inset: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      z-index: 3 !important;
+    }
+    .audience-toggle {
+      position: absolute !important;
+      top: 14px !important;
+      right: clamp(12px, 2.5vw, 28px) !important;
+      z-index: 5 !important;
+    }
+    .orbit-hint {
+      position: absolute !important;
+      left: clamp(12px, 2.5vw, 28px) !important;
+      bottom: 12px !important;
+      top: auto !important;
+      right: auto !important;
+      z-index: 4 !important;
+      background: var(--surface-glass-strong);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    #fallback-stage {
+      position: absolute !important;
+      inset: 0 !important;
+      height: 100% !important;
+      justify-content: center !important;
+      padding: 24px !important;
+    }
+
+    /* Dedicated control strip right BELOW the 3D stage (never overlaps diorama or cards!) */
+    .control-dock {
+      position: relative !important;
+      left: auto !important;
+      right: auto !important;
+      bottom: auto !important;
+      top: auto !important;
+      max-width: none !important;
+      width: 100% !important;
+      z-index: 20 !important;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px clamp(12px, 3vw, 32px) !important;
+      align-items: center !important;
+      gap: 8px !important;
+      pointer-events: auto !important;
+    }
+    .dock-bar {
+      justify-content: center !important;
+      background: transparent !important;
+      border: none !important;
+      box-shadow: none !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      padding: 0 !important;
+      width: 100%;
+    }
+    .sim-status-toast {
+      position: fixed;
+      right: clamp(12px, 2.5vw, 28px);
+      bottom: 18px;
+      z-index: 50;
+      max-width: min(440px, calc(100vw - 24px));
+      pointer-events: none;
+    }
+    .sim-status-toast.is-visible {
+      pointer-events: auto;
+    }
+
+    /* Editorial cards sit strictly BELOW the diorama & control strip in a centered column */
+    main {
+      position: relative !important;
+      z-index: 10 !important;
+      width: 100% !important;
+      padding: clamp(28px, 4vw, 48px) clamp(16px, 3.5vw, 40px) 84px !important;
+      pointer-events: auto !important;
+    }
+    .editorial-rail {
+      width: 100% !important;
+      max-width: 940px !important;
+      margin: 0 auto !important;
+      transform: none !important;
+      opacity: 1 !important;
+      pointer-events: auto !important;
+    }
+    .hero-section {
+      min-height: auto !important;
+      padding: 0 0 28px !important;
+    }
+    body.diorama-focus #main-content,
+    body.diorama-focus .editorial-rail {
+      display: none !important;
+    }
+    .filter-bar {
+      top: 62px !important;
+    }
+
+    @media (max-width: 768px) {
+      #diorama-showcase {
+        height: 52vh;
+        min-height: 360px;
+      }
+      body.diorama-focus #diorama-showcase {
+        height: calc(100vh - 54px);
+      }
+      .orbit-hint {
+        display: none;
+      }
+      .audience-toggle {
+        top: 10px !important;
+        right: 10px !important;
+      }
+      .dock-btn {
+        font-size: 0.70rem !important;
+        padding: 6px 9px !important;
+      }
+      .sim-status-toast {
+        left: 10px;
+        right: 10px;
+        bottom: 10px;
+        max-width: none;
+      }
+    }
   </style>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to teardown content</a>
 
+  <!-- Top Header -->
+  <header class="site-header">
+    <a class="brand" href="#hero">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <path d="M8 1.5L14 4.75L8 8L2 4.75L8 1.5Z" stroke="#1d4e89" stroke-width="1.35" stroke-linejoin="round"/>
+          <path d="M2 8L8 11.25L14 8" stroke="#5a4e8c" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M2 11.25L8 14.5L14 11.25" stroke="#1e6f50" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </span>
+      <span class="brand-text">Claude Duet Teardown</span>
+      <span class="ga-badge"><span class="ga-dot" aria-hidden="true"></span>GA Dec 10, 2026</span>
+    </a>
+    <nav class="header-nav" aria-label="Section navigation">
+      <a href="#chapter-1">Security</a>
+      <a href="#chapter-2">Autonomy</a>
+      <a href="#chapter-3">Economics</a>
+      <a href="#chapter-4">Teams</a>
+      <a href="#checklist">Checklist</a>
+    </nav>
+    <button type="button" class="focus-3d-btn" id="focus-3d-btn" aria-pressed="false">Explore 3D</button>
+  </header>
+
+  <div class="scroll-progress" aria-hidden="true">
+    <div class="scroll-progress-bar" id="scroll-progress-bar"></div>
+  </div>
+
+
+  <!-- Dedicated Unobstructed 3D Diorama Showcase Band -->
+  <section id="diorama-showcase" aria-label="Interactive 3D Architecture Diorama">
   <!-- Persistent Fixed 3D Stage -->
   <div id="stage-wrap" aria-hidden="true">
     <canvas id="diorama-canvas"></canvas>
@@ -1658,34 +1837,9 @@
     </div>
   </div>
 
-  <!-- Top Header -->
-  <header class="site-header">
-    <a class="brand" href="#hero">
-      <span class="brand-mark" aria-hidden="true">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-          <path d="M8 1.5L14 4.75L8 8L2 4.75L8 1.5Z" stroke="#1d4e89" stroke-width="1.35" stroke-linejoin="round"/>
-          <path d="M2 8L8 11.25L14 8" stroke="#5a4e8c" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M2 11.25L8 14.5L14 11.25" stroke="#1e6f50" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-      </span>
-      <span class="brand-text">Claude Duet Teardown</span>
-      <span class="ga-badge"><span class="ga-dot" aria-hidden="true"></span>GA Dec 10, 2026</span>
-    </a>
-    <nav class="header-nav" aria-label="Section navigation">
-      <a href="#chapter-1">Security</a>
-      <a href="#chapter-2">Autonomy</a>
-      <a href="#chapter-3">Economics</a>
-      <a href="#chapter-4">Teams</a>
-      <a href="#checklist">Checklist</a>
-    </nav>
-    <button type="button" class="focus-3d-btn" id="focus-3d-btn" aria-pressed="false">Explore 3D</button>
-  </header>
-
-  <div class="scroll-progress" aria-hidden="true">
-    <div class="scroll-progress-bar" id="scroll-progress-bar"></div>
-  </div>
 
   <div class="orbit-hint" aria-hidden="true">Drag to orbit · Scroll to zoom · Click any station</div>
+  </section>
 
   <!-- Floating 3D Control & Simulator Dock -->
   <div class="control-dock" aria-label="3D simulation controls">
@@ -2445,10 +2599,18 @@
         el.addEventListener('click', () => openLayerDrawer(Number(el.dataset.layer)));
       });
       document.querySelectorAll('.fallback-slab, .diagram-node').forEach(el => {
-        el.addEventListener('click', () => openLayerDrawer(Number(el.dataset.layer)));
+        el.addEventListener('click', () => {
+          if (el.classList.contains('diagram-node')) {
+            window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
+          }
+          openLayerDrawer(Number(el.dataset.layer));
+        });
       });
       document.querySelectorAll('[data-focus-layer]').forEach(el => {
-        el.addEventListener('click', () => openLayerDrawer(Number(el.dataset.focusLayer)));
+        el.addEventListener('click', () => {
+          window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
+          openLayerDrawer(Number(el.dataset.focusLayer));
+        });
       });
 
       // --- Posture Filter Tabs (ARIA tablist + keyboard support) ---
@@ -2644,7 +2806,7 @@
 
       // Overview & Station Focus Presets (Stepped Architectural Tabletop Cutaway)
       const chapterCamPresets = {
-        0: { x: -1.65, y: 0.65, z: 0.10, yaw: -0.58, pitch: 0.48, dist: 14.8 }, // Studio establishing overview
+        0: { x: 0.0,   y: 0.72, z: 0.05, yaw: -0.56, pitch: 0.46, dist: 13.6 }, // Studio establishing overview
         1: { x: -2.45, y: 1.05, z: -0.85, yaw: -0.45, pitch: 0.34, dist: 7.4 }, // Station 1: Credential Lockbox
         2: { x: -0.15, y: 0.95, z: -0.75, yaw: -0.35, pitch: 0.32, dist: 7.6 }, // Station 2: Cloud VM Sandbox
         3: { x: 2.15,  y: 1.25, z: -0.55, yaw: -0.52, pitch: 0.38, dist: 8.0 }, // Station 3: MCP Mail-Tube Bus
@@ -2659,17 +2821,16 @@
         5: { x: -1.75, y: 0.72, z: 1.65,  yaw: -0.46, pitch: 0.34, dist: 6.4 }
       };
 
-      function getStageHeight() {
-        const isMob = window.innerWidth <= 768;
-        if (isMob && !dioramaFocusMode) return window.innerHeight * 0.46;
-        return window.innerHeight;
+      function getStageBox() {
+        const el = document.getElementById('stage-wrap');
+        return { w: (el && el.clientWidth) || window.innerWidth, h: (el && el.clientHeight) || 520 };
       }
+      function getStageHeight() { return getStageBox().h; }
 
       // Smooth GSAP tween camera helper (with seamless lerp fallback if CDN missing)
       function tweenCameraTo(preset, duration = 1.05) {
         const isMobile = window.innerWidth <= 768;
-        const centerMode = isMobile || dioramaFocusMode;
-        const tx = centerMode && preset === chapterCamPresets[0] ? 0 : (isMobile ? preset.x * 0.72 : (dioramaFocusMode ? preset.x : preset.x - 1.15));
+        const tx = preset.x;
         const ty = preset.y;
         const tz = preset.z;
         const tYaw = preset.yaw;
@@ -2728,7 +2889,7 @@
         if (webglReady && renderer && camera) {
           camera.aspect = window.innerWidth / window.innerHeight;
           camera.updateProjectionMatrix();
-          renderer.setSize(window.innerWidth, window.innerHeight);
+          const _bSz = getStageBox(); renderer.setSize(_bSz.w, _bSz.h);
         }
       }
       if (focus3dBtn) {
@@ -2997,7 +3158,7 @@
 
         webglReady = true;
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-        renderer.setSize(window.innerWidth, window.innerHeight);
+        const _bSz = getStageBox(); renderer.setSize(_bSz.w, _bSz.h);
         renderer.setClearColor(0xf4f3ef, 1);
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -3009,14 +3170,16 @@
         scene.fog = new THREE.Fog(0xf4f3ef, 22, 42);
         scene.environment = buildRoomEnvironment(THREE, renderer);
 
-        camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 0.1, 100);
+        const _box0 = getStageBox();
+        camera = new THREE.PerspectiveCamera(34, _box0.w / Math.max(1, _box0.h), 0.1, 100);
         // Set initial camera directly without delay
-        camTarget.x = window.innerWidth <= 768 ? 0 : -2.6;
-        camTarget.y = 0.65;
-        camTarget.z = 0.10;
-        orbitGoal.yaw = -0.58;
-        orbitGoal.pitch = 0.48;
-        orbitGoal.dist = window.innerWidth <= 768 ? 19.2 : 14.8;
+        const initBox = getStageBox();
+        camTarget.x = 0.0;
+        camTarget.y = 0.72;
+        camTarget.z = 0.05;
+        orbitGoal.yaw = -0.56;
+        orbitGoal.pitch = 0.46;
+        orbitGoal.dist = initBox.w <= 768 ? 18.2 : 13.6;
         Object.assign(camCurrent, camTarget);
         Object.assign(orbitCurr, orbitGoal);
 
@@ -3546,7 +3709,7 @@
         });
 
         canvas.addEventListener('wheel', (e) => {
-          if (!dioramaFocusMode && e.clientX < Math.min(500, window.innerWidth * 0.42) && window.innerWidth > 768) return;
+          /* Always allow smooth zoom directly inside the unobstructed #stage-wrap */
           e.preventDefault();
           orbitGoal.dist = Math.max(4.8, Math.min(22.0, orbitGoal.dist + e.deltaY * 0.008));
         }, { passive: false });
@@ -3598,7 +3761,7 @@
           if (!webglReady) return;
           camera.aspect = window.innerWidth / window.innerHeight;
           camera.updateProjectionMatrix();
-          renderer.setSize(window.innerWidth, window.innerHeight);
+          const _bSz = getStageBox(); renderer.setSize(_bSz.w, _bSz.h);
           renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         });
 
@@ -3728,11 +3891,12 @@
           renderer.render(scene, camera);
 
           // Project razor-sharp 2D HTML callout pins with clamping & anti-overlap
-          const w = window.innerWidth;
-          const isMob = w <= 768;
-          const h = getStageHeight();
-          const topPad = isMob ? 98 : 114;
-          const botPad = isMob ? (dioramaFocusMode ? 120 : 10) : 88;
+          const _pb = getStageBox();
+          const w = _pb.w;
+          const isMob = window.innerWidth <= 768;
+          const h = _pb.h;
+          const topPad = isMob ? 48 : 54;
+          const botPad = isMob ? 10 : 42;
           const projected = [];
 
           stationAnchors.forEach((a, i) => {
@@ -3747,7 +3911,7 @@
             const ph = pin.offsetHeight || 42;
             let sx = (projVec.x * 0.5 + 0.5) * w - pw * 0.5;
             let sy = (-projVec.y * 0.5 + 0.5) * h - ph * 0.5;
-            const minX = (isMob || dioramaFocusMode) ? 8 : Math.min(500, w * 0.42) + 12;
+            const minX = 10;
             sx = Math.max(minX, Math.min(w - pw - 10, sx));
             sy = Math.max(topPad, Math.min(h - ph - botPad, sy));
             projected.push({ pin, sx, sy, pw, ph });
@@ -3804,9 +3968,7 @@
         document.querySelectorAll('.chapter-section[data-chapter]').forEach(sec => {
           sec.classList.toggle('is-current', Number(sec.dataset.chapter) === chNum);
         });
-        if (!activeLayer && !dioramaFocusMode && webglReady && chapterCamPresets[chNum]) {
-          applyCameraPreset(chapterCamPresets[chNum]);
-        }
+        /* In unobstructed stacked layout, keep overview camera steady while reading cards below */
       }
 
       const io = new IntersectionObserver((entries) => {
