@@ -1554,18 +1554,6 @@
       .sim-status-toast {
         max-width: 100%;
       }
-      .layer-drawer {
-        top: auto;
-        left: 10px;
-        right: 10px;
-        bottom: 10px;
-        width: auto;
-        max-height: 76vh;
-        transform: translateY(calc(100% + 24px));
-      }
-      .layer-drawer.is-open {
-        transform: translateY(0);
-      }
       .filter-bar {
         top: 58px;
       }
@@ -2095,7 +2083,6 @@
       <a href="#chapter-4">Teams</a>
       <a href="#checklist">Checklist</a>
     </nav>
-    <button type="button" class="focus-3d-btn" id="focus-3d-btn" aria-pressed="false">Explore 3D</button>
   </header>
 
   <div class="scroll-progress" aria-hidden="true">
@@ -2208,13 +2195,13 @@
       </div>
     </div>
     <div class="dock-bar">
-      <button type="button" class="dock-btn is-active" id="toggle-explode-btn" aria-pressed="true">Exploded View</button>
       <button type="button" class="dock-btn" id="toggle-motion-btn">Pause Motion</button>
       <button type="button" class="dock-btn" id="reset-cam-btn">Reset View</button>
       <span class="dock-divider" aria-hidden="true"></span>
-      <button type="button" class="dock-btn" data-sim="injection">Simulate Prompt Injection</button>
-      <button type="button" class="dock-btn" data-sim="checkout">Simulate Checkout Approval</button>
-      <button type="button" class="dock-btn" data-sim="poll">Simulate 3:00 AM Poll</button>
+      <span style="font-size:0.70rem;font-weight:600;color:var(--text-muted);align-self:center;margin-right:2px;">Try a scenario:</span>
+      <button type="button" class="dock-btn" data-sim="injection" title="Watch Station 4 block a suspicious request with a red signal">Watch: Block Bad Request</button>
+      <button type="button" class="dock-btn" data-sim="checkout" title="Watch a payment pause at Station 4 until you approve at Station 5">Watch: Approve Payment</button>
+      <button type="button" class="dock-btn" data-sim="poll" title="Watch Station 5 check-in flow through Stations 1, 2, and 3">Watch: Periodic Check-In</button>
     </div>
   </div>
 
@@ -2231,7 +2218,7 @@
           </div>
           <h1>Claude Duet: Architecture &amp; Blast-Radius Teardown</h1>
           <p class="hero-lead">
-            An interactive, exploded 3D examination of Anthropic Claude Duet (GA December 10, 2026) covering trust boundaries, out-of-model approval gates, credential proxying, unit economics, and Team auto-enablement governance.
+            An interactive 3D walkthrough of Anthropic Claude Duet (GA December 10, 2026) showing how your passwords, cloud browser, app connections, approvals, and money are protected.
           </p>
 
           <div class="stat-grid" role="list" aria-label="Executive scorecard metrics">
@@ -2244,8 +2231,8 @@
               <span class="stat-value">Every Few Hours</span>
             </div>
             <div class="stat-pill" role="listitem">
-              <span class="stat-label">Checkout</span>
-              <span class="stat-value">Stripe Link / Shop Pay</span>
+              <span class="stat-label">How Duet Pays</span>
+              <span class="stat-value">One-Time Virtual Cards</span>
             </div>
             <div class="stat-pill" role="listitem">
               <span class="stat-label">Free Tier</span>
@@ -2255,7 +2242,7 @@
 
           <div class="hero-actions">
             <a href="#chapter-1" class="btn-primary">Start Teardown</a>
-            <button type="button" class="btn-secondary" id="open-first-layer-btn">Inspect 3D Diorama</button>
+            <button type="button" class="btn-secondary" id="open-first-layer-btn">Jump to Station 1</button>
           </div>
         </div>
       </section>
@@ -2280,8 +2267,8 @@
         <div class="chapter-card">
           <div class="chapter-header">
             <div class="chapter-kicker">
-              <span class="chapter-num">Chapter 01 · Layers 1, 2, 3 &amp; 5</span>
-              <button type="button" class="chapter-layer-btn" data-focus-layer="1">Focus L1 Vault</button>
+              <span class="chapter-num">Chapter 01 · Stations 1, 2, 4 &amp; 5</span>
+              <button type="button" class="chapter-layer-btn" data-focus-layer="1">Focus S1 Lockbox</button>
             </div>
             <h2 id="ch1-heading">Security, Isolation &amp; Blast Radius</h2>
             <p class="chapter-desc">How Claude Duet separates credentials, browser execution, egress traffic, and human takeover from the task-executing model.</p>
@@ -2348,8 +2335,8 @@
         <div class="chapter-card">
           <div class="chapter-header">
             <div class="chapter-kicker">
-              <span class="chapter-num">Chapter 02 · Layers 2 &amp; 4</span>
-              <button type="button" class="chapter-layer-btn" data-focus-layer="4">Focus L4 Scanner</button>
+              <span class="chapter-num">Chapter 02 · Stations 4 &amp; 5</span>
+              <button type="button" class="chapter-layer-btn" data-focus-layer="4">Focus S4 Barrier Gate</button>
             </div>
             <h2 id="ch2-heading">Autonomy, Memory &amp; Failure Modes</h2>
             <p class="chapter-desc">Guardrails against runaway background polling, silent memory drift, unauthorized commits, and indirect prompt injection.</p>
@@ -2416,8 +2403,8 @@
         <div class="chapter-card">
           <div class="chapter-header">
             <div class="chapter-kicker">
-              <span class="chapter-num">Chapter 03 · Layer 5 Egress &amp; Checkout</span>
-              <button type="button" class="chapter-layer-btn" data-focus-layer="3">Focus L3 Barrier</button>
+              <span class="chapter-num">Chapter 03 · Station 3 &amp; Payments</span>
+              <button type="button" class="chapter-layer-btn" data-focus-layer="3">Focus S3 App Bus</button>
             </div>
             <h2 id="ch3-heading">Platform Friction &amp; Unit Economics</h2>
             <p class="chapter-desc">Connector ecosystem, merchant blocking, virtual card liability, pricing tiers, and context lock-in.</p>
@@ -2513,8 +2500,8 @@
         <div class="chapter-card">
           <div class="chapter-header">
             <div class="chapter-kicker">
-              <span class="chapter-num">Chapter 04 · Layers 3 &amp; 4 Identity</span>
-              <button type="button" class="chapter-layer-btn" data-focus-layer="2">Focus L2 Pod</button>
+              <span class="chapter-num">Chapter 04 · Station 2 &amp; Identity</span>
+              <button type="button" class="chapter-layer-btn" data-focus-layer="2">Focus S2 Browser Pod</button>
             </div>
             <h2 id="ch4-heading">Multi-Agent &amp; Team Dynamics</h2>
             <p class="chapter-desc">Single-assistant topic channels, human approval latency, and individual OAuth scoping under org policies.</p>
@@ -2551,75 +2538,6 @@
           <div class="policy-callout" role="note">
             <strong>Team Auto-Enablement Policy · December 17, 2026</strong>
             Team plans are auto-enabled on Dec 17, 2026 unless explicitly disabled by an owner. Team orgs that disabled network egress are excluded from auto-enablement. Model training on content is excluded by default.
-          </div>
-        </div>
-      </section>
-
-      <!-- Interactive Trust Boundary Diagram Card -->
-      <section class="chapter-section reveal" id="trust-diagram" aria-labelledby="diagram-heading">
-        <div class="chapter-card">
-          <div class="chapter-header">
-            <div class="chapter-kicker">
-              <span class="chapter-num">Reference Flow · Interactive Stack</span>
-            </div>
-            <h2 id="diagram-heading">Trust Boundary &amp; Approval Flow</h2>
-            <p class="chapter-desc">Select any boundary below to fly the 3D camera directly to that slab and open its detailed teardown drawer.</p>
-          </div>
-          <div class="diagram-flow">
-            <button type="button" class="diagram-node" data-layer="5">
-              <span class="diagram-node-left">
-                <span class="node-badge">L5</span>
-                <span>
-                  <span class="node-title">Live Human Takeover · Control Console &amp; Desk Lamp</span>
-                  <span class="node-sub">Live browser view · CAPTCHA/MFA/checkout handoff (Dec 10 GA)</span>
-                </span>
-              </span>
-              <span aria-hidden="true">→</span>
-            </button>
-            <div class="diagram-connector" aria-hidden="true">↕ pause / explicit approval (action, destination, content)</div>
-            <button type="button" class="diagram-node" data-layer="3">
-              <span class="diagram-node-left">
-                <span class="node-badge">L3</span>
-                <span>
-                  <span class="node-title">Approval Gate &amp; Hard Blocks · Turnpike Barrier</span>
-                  <span class="node-sub">Auto-mode classifier · hard blocks (securities, bank, card/ID)</span>
-                </span>
-              </span>
-              <span aria-hidden="true">→</span>
-            </button>
-            <div class="diagram-connector" aria-hidden="true">↕ intent check · deterministic commit gate</div>
-            <button type="button" class="diagram-node" data-layer="1">
-              <span class="diagram-node-left">
-                <span class="node-badge">L1</span>
-                <span>
-                  <span class="node-title">Credential Proxy · Bank Vault Keybox</span>
-                  <span class="node-sub">Out-of-band OAuth/API secrets · single-use pass tokens only</span>
-                </span>
-              </span>
-              <span aria-hidden="true">→</span>
-            </button>
-            <div class="diagram-connector" aria-hidden="true">↕ raw secrets never enter model context</div>
-            <button type="button" class="diagram-node" data-layer="4">
-              <span class="diagram-node-left">
-                <span class="node-badge">L4</span>
-                <span>
-                  <span class="node-title">Prompt-Injection Defense · Mailroom X-Ray Scanner</span>
-                  <span class="node-sub">Suspicious payloads diverted · single-assistant shared memory</span>
-                </span>
-              </span>
-              <span aria-hidden="true">→</span>
-            </button>
-            <div class="diagram-connector" aria-hidden="true">↕ fixed commands only: open, click, type</div>
-            <button type="button" class="diagram-node" data-layer="2">
-              <span class="diagram-node-left">
-                <span class="node-badge">L2</span>
-                <span>
-                  <span class="node-title">Dedicated Browser VM · Glass Office Pod</span>
-                  <span class="node-sub">No raw cookie access · 15,000+ MCPs · Stripe Link / Shop Pay</span>
-                </span>
-              </span>
-              <span aria-hidden="true">→</span>
-            </button>
           </div>
         </div>
       </section>
@@ -2684,23 +2602,6 @@
       </footer>
     </div>
   </main>
-
-  <!-- Slide-Over Layer Teardown Drawer -->
-  <div class="drawer-backdrop" id="drawer-backdrop" aria-hidden="true"></div>
-  <aside class="layer-drawer" id="layer-drawer" role="dialog" aria-modal="false" aria-labelledby="drawer-title" aria-hidden="true">
-    <div class="drawer-head">
-      <div>
-        <div class="drawer-kicker" id="drawer-kicker">Layer 1 · Trust Boundary</div>
-        <h3 id="drawer-title">User &amp; Human-in-the-Loop Takeover Plane</h3>
-      </div>
-      <button type="button" class="drawer-close" id="drawer-close" aria-label="Close layer inspector">&times;</button>
-    </div>
-    <div class="drawer-body" id="drawer-body"></div>
-    <div class="drawer-nav-row">
-      <button type="button" id="drawer-prev">← Previous Layer</button>
-      <button type="button" id="drawer-next">Next Layer →</button>
-    </div>
-  </aside>
 
   <!-- Pinned HTTPS CDN Dependencies -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" crossorigin="anonymous"></script>
@@ -3017,42 +2918,7 @@
         const data = LAYERS[layerNum];
         if (!data) return;
         activeLayer = layerNum;
-        drawerKicker.textContent = `${data.label} · ${data.posture}`;
-        drawerTitle.textContent = data.title;
-        drawerBody.innerHTML = '';
-
-        const p = document.createElement('p');
-        p.className = 'drawer-summary';
-        p.textContent = audienceMode === 'engineer' ? data.summaryEng : data.summaryPlain;
-        drawerBody.appendChild(p);
-
-        const cBox = document.createElement('div');
-        cBox.className = 'drawer-box';
-        const cHead = document.createElement('h4');
-        cHead.textContent = 'Verified Controls & Architecture';
-        const cList = document.createElement('ul');
-        data.controls.forEach(item => {
-          const li = document.createElement('li');
-          li.textContent = item;
-          cList.appendChild(li);
-        });
-        cBox.appendChild(cHead);
-        cBox.appendChild(cList);
-        drawerBody.appendChild(cBox);
-
-        const rBox = document.createElement('div');
-        rBox.className = 'drawer-box';
-        const rHead = document.createElement('h4');
-        rHead.textContent = 'Residual Risks & Opaque Edges';
-        const rList = document.createElement('ul');
-        data.risks.forEach(item => {
-          const li = document.createElement('li');
-          li.textContent = item;
-          rList.appendChild(li);
-        });
-        rBox.appendChild(rHead);
-        rBox.appendChild(rList);
-        drawerBody.appendChild(rBox);
+        /* Legacy slide-over drawer removed; #inspector-dock renders active station directly */
 
         renderInspectorDock(layerNum);
         applyStationHighlight(layerNum);
@@ -3061,31 +2927,29 @@
 
       function closeLayerDrawer() {
         activeLayer = null;
-        drawer.classList.remove('is-open');
-        drawer.setAttribute('aria-hidden', 'true');
-        drawerBackdrop.classList.remove('is-open');
+        /* Inspector dock stays visible */
         renderInspectorDock(null);
         applyStationHighlight(null);
         resetCameraFocus();
       }
 
-      drawerClose.addEventListener('click', closeLayerDrawer);
-      drawerBackdrop.addEventListener('click', closeLayerDrawer);
-      drawerPrev.addEventListener('click', () => {
+      if (drawerClose) drawerClose.addEventListener('click', closeLayerDrawer);
+      if (drawerBackdrop) drawerBackdrop.addEventListener('click', closeLayerDrawer);
+      if (drawerPrev) drawerPrev.addEventListener('click', () => {
         const next = activeLayer ? ((activeLayer + 3) % 5) + 1 : 1;
         openLayerDrawer(next);
       });
-      drawerNext.addEventListener('click', () => {
+      if (drawerNext) drawerNext.addEventListener('click', () => {
         const next = activeLayer ? (activeLayer % 5) + 1 : 1;
         openLayerDrawer(next);
       });
       document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && drawer.classList.contains('is-open')) {
+        if (e.key === 'Escape' && activeLayer) {
           closeLayerDrawer();
         }
       });
 
-      document.getElementById('open-first-layer-btn').addEventListener('click', () => openLayerDrawer(1));
+      document.getElementById('open-first-layer-btn').addEventListener('click', () => { window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' }); openLayerDrawer(1); });
 
       pinEls.forEach(el => {
         el.addEventListener('click', () => openLayerDrawer(Number(el.dataset.layer)));
@@ -3280,8 +3144,8 @@
       let touchAxisDecided = false;
       let touchIsHorizontal = false;
       let dragStart = { x: 0, y: 0, yaw: 0, pitch: 0 };
-      let explodeFactor = 0.25;
-      let explodeGoal = 0.25;
+      let explodeFactor = 0.0;
+      let explodeGoal = 0.0;
       let pointerDownPos = { x: 0, y: 0 };
       let currentChapter = 0;
 
@@ -3435,7 +3299,7 @@
         btn.addEventListener('click', () => triggerSimulation(btn.dataset.sim));
       });
 
-      toggleExplodeBtn.addEventListener('click', () => {
+      if (toggleExplodeBtn) toggleExplodeBtn.addEventListener('click', () => {
         isExploded = !isExploded;
         explodeGoal = isExploded ? 1.0 : 0.0;
         toggleExplodeBtn.textContent = isExploded ? 'Exploded View' : 'Assembled View';
