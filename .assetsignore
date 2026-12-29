@@ -1,0 +1,13 @@
+.git
+.git/**
+.agent
+.agent/**
+.wrangler
+.wrangler/**
+docs
+docs/**
+AGENTS.md
+agy-prompts.md
+wrangler.jsonc
+.assetsignore
+.gitignore
