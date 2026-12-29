@@ -2974,7 +2974,7 @@
                 obj.userData.origOpacity = obj.material.opacity !== undefined ? obj.material.opacity : 1;
                 obj.userData.origTransparent = Boolean(obj.material.transparent);
               }
-              if (!obj.userData.clonedForDim && !obj.userData.origTransparent) {
+              if (!obj.userData.clonedForDim && !obj.userData.origTransparent && !(obj.material.transmission > 0)) {
                 // Keep shared opaque materials safe via light color tinting on per-mesh clone only once
                 obj.material = obj.material.clone();
                 obj.userData.clonedForDim = true;
@@ -3495,87 +3495,267 @@
         return envTex;
       }
 
-      // --- Procedural PBR CanvasTextures (Zero External Assets) ---
-      function makeBrushedMetalTex(THREE, baseHex, streakHex) {
-        const c = document.createElement('canvas');
-        c.width = 256; c.height = 256;
-        const ctx = c.getContext('2d');
-        ctx.fillStyle = baseHex;
-        ctx.fillRect(0, 0, 256, 256);
-        ctx.fillStyle = streakHex;
-        for (let i = 0; i < 360; i++) {
-          ctx.globalAlpha = 0.025 + (i % 6) * 0.008;
-          ctx.fillRect((i * 37) % 256, (i * 19) % 256, 55 + (i % 90), 1);
-        }
-        ctx.globalAlpha = 1;
-        const tex = new THREE.CanvasTexture(c);
-        tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
-        tex.colorSpace = THREE.SRGBColorSpace;
-        return tex;
+      // --- Tier 4 Procedural PBR CanvasTextures (Albedo + Roughness + Bump, Zero External Assets) ---
+      function makeSeededRand(seed) {
+        let x = seed >>> 0;
+        return () => {
+          x ^= x << 13; x ^= x >>> 17; x ^= x << 5;
+          return ((x >>> 0) / 4294967296);
+        };
       }
 
-      function makePlasterTex(THREE, baseHex) {
-        const c = document.createElement('canvas');
-        c.width = 256; c.height = 256;
-        const ctx = c.getContext('2d');
-        ctx.fillStyle = baseHex;
-        ctx.fillRect(0, 0, 256, 256);
-        for (let i = 0; i < 1100; i++) {
-          ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.12)' : 'rgba(60,54,46,0.032)';
-          ctx.fillRect((i * 73) % 256, (i * 41) % 256, 2, 2);
+      function makePlasterMapSet(THREE, baseHex, seed = 101) {
+        const rand = makeSeededRand(seed);
+        const sz = 256;
+        const cAlb = document.createElement('canvas'); cAlb.width = sz; cAlb.height = sz;
+        const cRgh = document.createElement('canvas'); cRgh.width = sz; cRgh.height = sz;
+        const cBmp = document.createElement('canvas'); cBmp.width = sz; cBmp.height = sz;
+        const a = cAlb.getContext('2d'), r = cRgh.getContext('2d'), b = cBmp.getContext('2d');
+
+        a.fillStyle = baseHex; a.fillRect(0, 0, sz, sz);
+        // Base roughness ~0.86 (219/255)
+        r.fillStyle = 'rgb(219,219,219)'; r.fillRect(0, 0, sz, sz);
+        b.fillStyle = 'rgb(128,128,128)'; b.fillRect(0, 0, sz, sz);
+
+        // Soft cast-gypsum tonal clouds
+        for (let i = 0; i < 48; i++) {
+          const x = rand() * sz, y = rand() * sz, rad = 14 + rand() * 34;
+          const dark = rand() > 0.5;
+          const ga = a.createRadialGradient(x, y, 2, x, y, rad);
+          ga.addColorStop(0, dark ? 'rgba(130,122,110,0.045)' : 'rgba(255,255,255,0.06)');
+          ga.addColorStop(1, 'rgba(0,0,0,0)');
+          a.fillStyle = ga; a.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+
+          const rv = dark ? 235 : 206; // 0.80 - 0.92 range
+          r.fillStyle = `rgba(${rv},${rv},${rv},0.22)`;
+          r.beginPath(); r.arc(x, y, rad * 0.7, 0, Math.PI * 2); r.fill();
         }
-        const tex = new THREE.CanvasTexture(c);
-        tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
-        tex.colorSpace = THREE.SRGBColorSpace;
-        return tex;
+        // Fine mineral grain & micro pinholes
+        for (let i = 0; i < 2200; i++) {
+          const x = Math.floor(rand() * sz), y = Math.floor(rand() * sz);
+          const v = rand();
+          if (v < 0.04) {
+            a.fillStyle = 'rgba(95,88,78,0.10)'; a.fillRect(x, y, 1.5, 1.5);
+            b.fillStyle = 'rgb(88,88,88)'; b.fillRect(x, y, 1.5, 1.5);
+            r.fillStyle = 'rgb(240,240,240)'; r.fillRect(x, y, 1.5, 1.5);
+          } else {
+            a.fillStyle = v > 0.55 ? 'rgba(255,255,255,0.11)' : 'rgba(72,66,56,0.04)';
+            a.fillRect(x, y, 1, 1);
+            const bv = 112 + Math.floor(rand() * 34);
+            b.fillStyle = `rgb(${bv},${bv},${bv})`; b.fillRect(x, y, 1, 1);
+          }
+        }
+        const cfg = (c, isColor) => {
+          const t = new THREE.CanvasTexture(c);
+          t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+          t.anisotropy = 4;
+          if (isColor) t.colorSpace = THREE.SRGBColorSpace;
+          return t;
+        };
+        return { map: cfg(cAlb, true), roughnessMap: cfg(cRgh, false), bumpMap: cfg(cBmp, false) };
       }
 
-      function makeWoodTex(THREE, baseHex, grainHex) {
-        const c = document.createElement('canvas');
-        c.width = 256; c.height = 128;
-        const ctx = c.getContext('2d');
-        ctx.fillStyle = baseHex;
-        ctx.fillRect(0, 0, 256, 128);
-        ctx.strokeStyle = grainHex;
-        for (let i = 0; i < 38; i++) {
-          ctx.lineWidth = 1 + (i % 3) * 0.6;
-          ctx.globalAlpha = 0.08 + (i % 4) * 0.03;
-          const y0 = (i / 38) * 128;
-          ctx.beginPath();
-          ctx.moveTo(0, y0);
-          ctx.bezierCurveTo(85, y0 + Math.sin(i) * 4, 170, y0 - Math.cos(i) * 4, 256, y0);
-          ctx.stroke();
+      function makeBrushedMetalMapSet(THREE, baseHex, streakHex, seed = 202, rBase = 76) {
+        const rand = makeSeededRand(seed);
+        const sz = 256;
+        const cAlb = document.createElement('canvas'); cAlb.width = sz; cAlb.height = sz;
+        const cRgh = document.createElement('canvas'); cRgh.width = sz; cRgh.height = sz;
+        const cBmp = document.createElement('canvas'); cBmp.width = sz; cBmp.height = sz;
+        const a = cAlb.getContext('2d'), r = cRgh.getContext('2d'), b = cBmp.getContext('2d');
+
+        a.fillStyle = baseHex; a.fillRect(0, 0, sz, sz);
+        r.fillStyle = `rgb(${rBase},${rBase},${rBase})`; r.fillRect(0, 0, sz, sz);
+        b.fillStyle = 'rgb(128,128,128)'; b.fillRect(0, 0, sz, sz);
+
+        // Directional micro-brushed streaks
+        for (let i = 0; i < 680; i++) {
+          const y = Math.floor(rand() * sz);
+          const x = Math.floor(rand() * sz);
+          const len = 36 + rand() * 140;
+          const bright = rand() > 0.45;
+          a.fillStyle = streakHex;
+          a.globalAlpha = 0.02 + rand() * 0.045;
+          a.fillRect(x, y, len, 1);
+          if (x + len > sz) a.fillRect(x - sz, y, len, 1);
+
+          const rv = Math.max(40, Math.min(130, rBase + (bright ? -18 : 22)));
+          r.fillStyle = `rgba(${rv},${rv},${rv},0.28)`;
+          r.fillRect(x, y, len, 1);
+
+          const bv = bright ? 148 : 108;
+          b.fillStyle = `rgba(${bv},${bv},${bv},0.28)`;
+          b.fillRect(x, y, len, 1);
         }
-        const tex = new THREE.CanvasTexture(c);
-        tex.colorSpace = THREE.SRGBColorSpace;
-        return tex;
+        a.globalAlpha = 1;
+        const cfg = (c, isColor) => {
+          const t = new THREE.CanvasTexture(c);
+          t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+          t.anisotropy = 4;
+          if (isColor) t.colorSpace = THREE.SRGBColorSpace;
+          return t;
+        };
+        return { map: cfg(cAlb, true), roughnessMap: cfg(cRgh, false), bumpMap: cfg(cBmp, false) };
+      }
+
+      function makeOakMapSet(THREE, seed = 303) {
+        const rand = makeSeededRand(seed);
+        const w = 256, h = 128;
+        const cAlb = document.createElement('canvas'); cAlb.width = w; cAlb.height = h;
+        const cRgh = document.createElement('canvas'); cRgh.width = w; cRgh.height = h;
+        const cBmp = document.createElement('canvas'); cBmp.width = w; cBmp.height = h;
+        const a = cAlb.getContext('2d'), r = cRgh.getContext('2d'), b = cBmp.getContext('2d');
+
+        a.fillStyle = '#cca474'; a.fillRect(0, 0, w, h);
+        r.fillStyle = 'rgb(142,142,142)'; r.fillRect(0, 0, w, h); // satin varnish ~0.55
+        b.fillStyle = 'rgb(128,128,128)'; b.fillRect(0, 0, w, h);
+
+        // Multi-tone oak planks & cathedral curves
+        for (let i = 0; i < 64; i++) {
+          const y0 = (i / 64) * h;
+          const dark = i % 3 === 0;
+          a.strokeStyle = dark ? '#7e552e' : (i % 2 === 0 ? '#a67a4c' : '#dbb88c');
+          a.lineWidth = 0.8 + rand() * 1.8;
+          a.globalAlpha = dark ? 0.24 : 0.16;
+          a.beginPath();
+          a.moveTo(0, y0);
+          a.bezierCurveTo(w * 0.33, y0 + (rand() - 0.5) * 9, w * 0.66, y0 + (rand() - 0.5) * 9, w, y0);
+          a.stroke();
+
+          b.strokeStyle = dark ? 'rgb(96,96,96)' : 'rgb(142,142,142)';
+          b.lineWidth = 1;
+          b.globalAlpha = 0.35;
+          b.beginPath();
+          b.moveTo(0, y0);
+          b.bezierCurveTo(w * 0.33, y0 + (rand() - 0.5) * 7, w * 0.66, y0 + (rand() - 0.5) * 7, w, y0);
+          b.stroke();
+
+          const rv = dark ? 182 : 118;
+          r.strokeStyle = `rgb(${rv},${rv},${rv})`;
+          r.globalAlpha = 0.28;
+          r.beginPath(); r.moveTo(0, y0); r.lineTo(w, y0); r.stroke();
+        }
+        // Fine wood pores
+        a.globalAlpha = 0.18; a.fillStyle = '#5c3b1e';
+        for (let i = 0; i < 240; i++) {
+          const px = rand() * w, py = rand() * h, pl = 4 + rand() * 10;
+          a.fillRect(px, py, pl, 1);
+          b.fillStyle = 'rgb(80,80,80)'; b.fillRect(px, py, pl, 1);
+        }
+        a.globalAlpha = 1; r.globalAlpha = 1; b.globalAlpha = 1;
+        const cfg = (c, isColor) => {
+          const t = new THREE.CanvasTexture(c);
+          t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+          t.anisotropy = 4;
+          if (isColor) t.colorSpace = THREE.SRGBColorSpace;
+          return t;
+        };
+        return { map: cfg(cAlb, true), roughnessMap: cfg(cRgh, false), bumpMap: cfg(cBmp, false) };
+      }
+
+      function makeBrassMapSet(THREE, seed = 404) {
+        const rand = makeSeededRand(seed);
+        const sz = 256;
+        const cAlb = document.createElement('canvas'); cAlb.width = sz; cAlb.height = sz;
+        const cRgh = document.createElement('canvas'); cRgh.width = sz; cRgh.height = sz;
+        const cBmp = document.createElement('canvas'); cBmp.width = sz; cBmp.height = sz;
+        const a = cAlb.getContext('2d'), r = cRgh.getContext('2d'), b = cBmp.getContext('2d');
+
+        a.fillStyle = '#cf9c42'; a.fillRect(0, 0, sz, sz);
+        r.fillStyle = 'rgb(66,66,66)'; r.fillRect(0, 0, sz, sz); // satin ~0.26
+        b.fillStyle = 'rgb(128,128,128)'; b.fillRect(0, 0, sz, sz);
+
+        // Subtle patina darkening clouds
+        for (let i = 0; i < 36; i++) {
+          const x = rand() * sz, y = rand() * sz, rad = 16 + rand() * 32;
+          const ga = a.createRadialGradient(x, y, 2, x, y, rad);
+          ga.addColorStop(0, rand() > 0.45 ? 'rgba(92,62,22,0.12)' : 'rgba(255,232,175,0.10)');
+          ga.addColorStop(1, 'rgba(0,0,0,0)');
+          a.fillStyle = ga; a.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+        }
+        // Micro scratches
+        for (let i = 0; i < 420; i++) {
+          const y = rand() * sz, x = rand() * sz, len = 18 + rand() * 68;
+          const bright = rand() > 0.5;
+          a.fillStyle = bright ? 'rgba(255,238,190,0.08)' : 'rgba(84,56,18,0.09)';
+          a.fillRect(x, y, len, 1);
+          const rv = bright ? 52 : 96;
+          r.fillStyle = `rgba(${rv},${rv},${rv},0.35)`; r.fillRect(x, y, len, 1);
+          const bv = bright ? 142 : 112;
+          b.fillStyle = `rgba(${bv},${bv},${bv},0.30)`; b.fillRect(x, y, len, 1);
+        }
+        const cfg = (c, isColor) => {
+          const t = new THREE.CanvasTexture(c);
+          t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+          t.anisotropy = 4;
+          if (isColor) t.colorSpace = THREE.SRGBColorSpace;
+          return t;
+        };
+        return { map: cfg(cAlb, true), roughnessMap: cfg(cRgh, false), bumpMap: cfg(cBmp, false) };
+      }
+
+      function makeContactShadowTex(THREE) {
+        const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+        const ctx = c.getContext('2d');
+        const g = ctx.createRadialGradient(128, 128, 22, 128, 128, 124);
+        g.addColorStop(0.0, 'rgba(28, 24, 18, 0.30)');
+        g.addColorStop(0.55, 'rgba(28, 24, 18, 0.13)');
+        g.addColorStop(1.0, 'rgba(28, 24, 18, 0.0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 256, 256);
+        return new THREE.CanvasTexture(c);
+      }
+
+      function makeBevelBoxGeo(THREE, w, h, d, r = 0.03, b = 0.018) {
+        const shape = new THREE.Shape();
+        const hw = w / 2 - r, hh = h / 2 - r;
+        shape.moveTo(-hw, -h / 2);
+        shape.lineTo(hw, -h / 2);
+        shape.quadraticCurveTo(w / 2, -h / 2, w / 2, -hh);
+        shape.lineTo(w / 2, hh);
+        shape.quadraticCurveTo(w / 2, h / 2, hw, h / 2);
+        shape.lineTo(-hw, h / 2);
+        shape.quadraticCurveTo(-w / 2, h / 2, -w / 2, hh);
+        shape.lineTo(-w / 2, -hh);
+        shape.quadraticCurveTo(-w / 2, -h / 2, -hw, -h / 2);
+        const geo = new THREE.ExtrudeGeometry(shape, {
+          depth: Math.max(0.005, d - b * 2),
+          bevelEnabled: true,
+          bevelThickness: b,
+          bevelSize: b,
+          bevelSegments: 2,
+          curveSegments: 4
+        });
+        geo.center();
+        return geo;
       }
 
       function makeAppTileTex(THREE, label, bgHex, accentHex) {
         const c = document.createElement('canvas');
-        c.width = 160; c.height = 160;
+        c.width = 192; c.height = 192;
         const ctx = c.getContext('2d');
         ctx.fillStyle = bgHex;
-        ctx.fillRect(0, 0, 160, 160);
-        // Subtle top accent bar
+        ctx.fillRect(0, 0, 192, 192);
+        // Subtle ceramic grain
+        for (let i = 0; i < 240; i++) {
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.2)' : 'rgba(60,54,48,0.025)';
+          ctx.fillRect((i * 53) % 192, (i * 29) % 192, 2, 2);
+        }
         ctx.fillStyle = accentHex;
-        ctx.fillRect(0, 0, 160, 18);
-        // Center geometric glyph
-        ctx.fillStyle = accentHex;
+        ctx.fillRect(0, 0, 192, 20);
         ctx.beginPath();
-        ctx.arc(80, 74, 28, 0, Math.PI * 2);
+        ctx.arc(96, 86, 32, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 28px ui-sans-serif, system-ui, sans-serif';
+        ctx.font = 'bold 34px ui-sans-serif, system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(label[0], 80, 75);
-        // Tile name
+        ctx.fillText(label[0], 96, 88);
         ctx.fillStyle = '#1c1b18';
-        ctx.font = 'bold 22px ui-sans-serif, system-ui, sans-serif';
-        ctx.fillText(label, 80, 128);
+        ctx.font = 'bold 25px ui-sans-serif, system-ui, sans-serif';
+        ctx.fillText(label, 96, 152);
         const tex = new THREE.CanvasTexture(c);
         tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 4;
         return tex;
       }
 
@@ -3644,7 +3824,7 @@
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.04;
+        renderer.toneMappingExposure = 1.09;
 
         scene = new THREE.Scene();
         scene.background = new THREE.Color(0xf4f3ef);
@@ -3672,14 +3852,15 @@
         keyLight.position.set(7.5, 11.5, 8.5);
         keyLight.castShadow = true;
         keyLight.shadow.mapSize.set(2048, 2048);
-        keyLight.shadow.camera.near = 1;
-        keyLight.shadow.camera.far = 32;
-        keyLight.shadow.camera.left = -7.5;
-        keyLight.shadow.camera.right = 7.5;
-        keyLight.shadow.camera.top = 7.5;
-        keyLight.shadow.camera.bottom = -7.5;
-        keyLight.shadow.bias = -0.0005;
-        keyLight.shadow.radius = 3.5;
+        keyLight.shadow.camera.near = 4;
+        keyLight.shadow.camera.far = 25;
+        keyLight.shadow.camera.left = -5.4;
+        keyLight.shadow.camera.right = 5.4;
+        keyLight.shadow.camera.top = 4.6;
+        keyLight.shadow.camera.bottom = -4.6;
+        keyLight.shadow.bias = -0.00025;
+        keyLight.shadow.normalBias = 0.018;
+        keyLight.shadow.radius = 3.0;
         scene.add(keyLight);
 
         const rimLight = new THREE.DirectionalLight(0xd4e5fb, 0.58);
@@ -3689,29 +3870,64 @@
         rootGroup = new THREE.Group();
         scene.add(rootGroup);
 
-        // Shared Studio PBR Materials (matte plaster, brushed aluminum, frosted glass, brass)
-        const texPlaster  = makePlasterTex(THREE, '#edeae2');
-        const texAlum     = makeBrushedMetalTex(THREE, '#c8cfd8', '#e7ebf0');
-        const texSteel    = makeBrushedMetalTex(THREE, '#727984', '#a4acb8');
-        const texOak      = makeWoodTex(THREE, '#d1ad7e', '#8f673c');
+        // Shared Tier 4 Studio PBR Materials (albedo + roughnessMap + bumpMap)
+        const msPlaster   = makePlasterMapSet(THREE, '#edeae2', 101);
+        const msPlasterDk = makePlasterMapSet(THREE, '#dbd6cb', 107);
+        const msAlum      = makeBrushedMetalMapSet(THREE, '#c8cfd8', '#eef2f6', 202, 74);
+        const msSteel     = makeBrushedMetalMapSet(THREE, '#6f7782', '#a8b0bc', 209, 88);
+        const msOak       = makeOakMapSet(THREE, 303);
+        const msBrass     = makeBrassMapSet(THREE, 404);
+        const texAOShadow = makeContactShadowTex(THREE);
 
-        const mPlaster    = new THREE.MeshStandardMaterial({ map: texPlaster, roughness: 0.85, metalness: 0.02 });
-        const mPlasterDk  = new THREE.MeshStandardMaterial({ color: 0xdedad0, roughness: 0.88, metalness: 0.02 });
-        const mAluminum   = new THREE.MeshStandardMaterial({ map: texAlum, roughness: 0.30, metalness: 0.70 });
-        const mSteel      = new THREE.MeshStandardMaterial({ map: texSteel, roughness: 0.36, metalness: 0.68 });
-        const mBrass      = new THREE.MeshStandardMaterial({ color: 0xc9963b, roughness: 0.24, metalness: 0.85 });
-        const mCharcoal   = new THREE.MeshStandardMaterial({ color: 0x2e3238, roughness: 0.52, metalness: 0.28 });
-        const mOak        = new THREE.MeshStandardMaterial({ map: texOak, roughness: 0.64, metalness: 0.03 });
+        const mPlaster   = new THREE.MeshStandardMaterial({
+          map: msPlaster.map, roughnessMap: msPlaster.roughnessMap, bumpMap: msPlaster.bumpMap,
+          bumpScale: 0.008, roughness: 1.0, metalness: 0.02
+        });
+        const mPlasterDk = new THREE.MeshStandardMaterial({
+          map: msPlasterDk.map, roughnessMap: msPlasterDk.roughnessMap, bumpMap: msPlasterDk.bumpMap,
+          bumpScale: 0.009, roughness: 1.0, metalness: 0.02
+        });
+        const mAluminum  = new THREE.MeshStandardMaterial({
+          map: msAlum.map, roughnessMap: msAlum.roughnessMap, bumpMap: msAlum.bumpMap,
+          bumpScale: 0.006, roughness: 1.0, metalness: 0.72
+        });
+        const mSteel     = new THREE.MeshStandardMaterial({
+          map: msSteel.map, roughnessMap: msSteel.roughnessMap, bumpMap: msSteel.bumpMap,
+          bumpScale: 0.007, roughness: 1.0, metalness: 0.70
+        });
+        const mBrass     = new THREE.MeshStandardMaterial({
+          map: msBrass.map, roughnessMap: msBrass.roughnessMap, bumpMap: msBrass.bumpMap,
+          bumpScale: 0.005, roughness: 1.0, metalness: 0.88
+        });
+        const mCharcoal  = new THREE.MeshStandardMaterial({ color: 0x2c3036, roughness: 0.48, metalness: 0.34 });
+        const mOak       = new THREE.MeshStandardMaterial({
+          map: msOak.map, roughnessMap: msOak.roughnessMap, bumpMap: msOak.bumpMap,
+          bumpScale: 0.008, roughness: 1.0, metalness: 0.03
+        });
+        // Optical frosted glass / acrylic (transmission + IOR + thickness + clearcoat)
         const mFrostedGlass = new THREE.MeshPhysicalMaterial({
-          color: 0xeaf2f8,
+          color: 0xeef5fa,
+          transmission: 0.56,
+          ior: 1.48,
+          thickness: 0.14,
           transparent: true,
-          opacity: 0.34,
-          roughness: 0.22,
-          metalness: 0.04,
-          clearcoat: 0.9,
-          clearcoatRoughness: 0.14,
+          opacity: 0.76,
+          roughness: 0.24,
+          metalness: 0.02,
+          clearcoat: 0.88,
+          clearcoatRoughness: 0.12,
           side: THREE.DoubleSide
         });
+
+        function addAOShadow(parent, x, y, z, w, d, op = 0.58) {
+          const dec = new THREE.Mesh(
+            new THREE.PlaneGeometry(w, d),
+            new THREE.MeshBasicMaterial({ map: texAOShadow, transparent: true, opacity: op, depthWrite: false })
+          );
+          dec.rotation.x = -Math.PI / 2;
+          dec.position.set(x, y, z);
+          parent.add(dec);
+        }
 
         function enableShadows(obj) {
           obj.traverse(ch => {
@@ -3841,9 +4057,23 @@
         doorLeaf.position.set(0.65, 0, 0);
         const dial = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.022, 8, 18), mBrass);
         dial.position.set(0.82, 0, 0.07);
-        const dialHub = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.05, 12), mBrass);
+        const dialHub = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.05, 14), mBrass);
         dialHub.rotation.x = Math.PI / 2;
         dialHub.position.set(0.82, 0, 0.07);
+        // Fine radial knurling notches around brass dial rim
+        for (let kn = 0; kn < 16; kn++) {
+          const ang = (kn / 16) * Math.PI * 2;
+          const notch = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 0.036), mBrass);
+          notch.position.set(0.82 + Math.cos(ang) * 0.145, Math.sin(ang) * 0.145, 0.072);
+          notch.rotation.z = ang;
+          vaultDoorHinge.add(notch);
+        }
+        // Chamfered hinge knuckles along left door edge
+        [-0.26, 0.0, 0.26].forEach(hy => {
+          const knuckle = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.14, 10), mBrass);
+          knuckle.position.set(0, hy, 0.038);
+          vaultDoorHinge.add(knuckle);
+        });
         const slotBezel = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.03, 14), mBrass);
         slotBezel.rotation.x = Math.PI / 2;
         slotBezel.position.set(0.36, 0, 0.055);
@@ -3863,7 +4093,13 @@
         divPostF.position.set(1.06, 0.69, 0.92);
         const divPostB = new THREE.Mesh(new THREE.BoxGeometry(0.065, 1.38, 0.065), mCharcoal);
         divPostB.position.set(1.06, 0.69, -0.84);
-        s1.add(divPostF, divPostB);
+        // Thicker anodized horizontal framing rails around frosted divider glass
+        const divRailT = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.06, 1.84), mAluminum);
+        divRailT.position.set(1.06, 1.36, 0.04);
+        const divRailB = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.06, 1.84), mAluminum);
+        divRailB.position.set(1.06, 0.08, 0.04);
+        s1.add(divPostF, divPostB, divRailT, divRailB);
+        addAOShadow(s1, 0.0, 0.004, 0.02, 2.0, 1.45, 0.62);
 
         // Sliding scoped pass token passing neatly under the frosted glass slot
         passTokenGroup = new THREE.Group();
@@ -3908,10 +4144,16 @@
 
         // Corner frame mullions
         [[-podW/2, -podD/2], [podW/2, -podD/2], [-podW/2, podD/2], [podW/2, podD/2]].forEach(([mx, mz]) => {
-          const post = new THREE.Mesh(new THREE.BoxGeometry(0.055, podH, 0.055), mAluminum);
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.058, podH, 0.058), mAluminum);
           post.position.set(mx, podH / 2, mz);
-          s2.add(post);
+          // Subtle dark gasket collars & anodized corner brackets
+          const gBot = new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.04, 0.078), mCharcoal);
+          gBot.position.set(mx, 0.02, mz);
+          const gTop = new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.04, 0.078), mCharcoal);
+          gTop.position.set(mx, podH - 0.02, mz);
+          s2.add(post, gBot, gTop);
         });
+        addAOShadow(s2, 0.0, 0.004, 0.0, 2.35, 1.95, 0.56);
 
         // Miniature oak desk + workstation monitor (autonomous browser screen)
         const dTop = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.065, 0.62), mOak);
@@ -3936,7 +4178,13 @@
           new THREE.MeshBasicMaterial({ map: podScreenTex })
         );
         scrMesh.position.set(-0.08, 0.78, -0.332);
-        s2.add(monStand, monBody, scrMesh);
+        // Subtle glossy glass reflection plane over live monitor
+        const scrGlass = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.67, 0.38),
+          new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.08, roughness: 0.06, clearcoat: 1.0 })
+        );
+        scrGlass.position.set(-0.08, 0.78, -0.326);
+        s2.add(monStand, monBody, scrMesh, scrGlass);
 
         // Swivel chair silhouette
         const chStem = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.24, 8), mCharcoal);
@@ -3975,14 +4223,23 @@
         // Vertical riser post connecting hub down to plinth
         const hubPost = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 1.38, 12), mAluminum);
         hubPost.position.set(tubeHub.x, 0.69, tubeHub.z);
-        const hubCap = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 14), mBrass);
+        const hubCap = new THREE.Mesh(new THREE.SphereGeometry(0.115, 16, 16), mBrass);
         hubCap.position.copy(tubeHub);
-        s3.add(hubPost, hubCap);
+        const hubCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.08, 16), mBrass);
+        hubCollar.position.set(tubeHub.x, 1.24, tubeHub.z);
+        const hubBaseFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.05, 16), mBrass);
+        hubBaseFlange.position.set(tubeHub.x, 0.025, tubeHub.z);
+        s3.add(hubPost, hubCap, hubCollar, hubBaseFlange);
 
         apps.forEach((app, idx) => {
           // Matte ceramic tile pad
-          const tileBase = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.16, 0.72), mPlaster);
+          const tileBase = new THREE.Mesh(makeBevelBoxGeo(THREE, 0.92, 0.16, 0.72, 0.05, 0.016), mPlaster);
           tileBase.position.set(app.x, 0.08, app.z);
+          addAOShadow(s3, app.x, 0.004, app.z, 1.15, 0.95, 0.45);
+          // Thin brass mounting flange collar where pneumatic tube docks into tile
+          const tFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.045, 16), mBrass);
+          tFlange.position.set(app.x, 0.19, app.z);
+          s3.add(tFlange);
           const faceMat = new THREE.MeshStandardMaterial({
             map: makeAppTileTex(THREE, app.name, '#ffffff', app.hex),
             roughness: 0.45
@@ -4002,10 +4259,15 @@
           const tubeGeo = new THREE.TubeGeometry(curve, 24, 0.055, 10, false);
           const tubeMat = new THREE.MeshPhysicalMaterial({
             color: app.color,
+            transmission: 0.58,
+            ior: 1.46,
+            thickness: 0.08,
             transparent: true,
-            opacity: 0.26,
-            roughness: 0.22,
-            metalness: 0.12
+            opacity: 0.62,
+            roughness: 0.20,
+            metalness: 0.05,
+            clearcoat: 0.9,
+            clearcoatRoughness: 0.12
           });
           const tube = new THREE.Mesh(tubeGeo, tubeMat);
           s3.add(tube);
@@ -4055,16 +4317,23 @@
         // Mechanical Barrier Arm (hinges across track!)
         barrierArmHinge = new THREE.Group();
         barrierArmHinge.position.set(0.0, 0.62, -0.34);
-        const matStripeR = new THREE.MeshStandardMaterial({ color: 0xc23b22, roughness: 0.36 });
-        const matStripeW = new THREE.MeshStandardMaterial({ color: 0xf8f7f4, roughness: 0.36 });
+        const matStripeR = new THREE.MeshPhysicalMaterial({ color: 0xc23b22, roughness: 0.28, clearcoat: 0.72, clearcoatRoughness: 0.16 });
+        const matStripeW = new THREE.MeshPhysicalMaterial({ color: 0xf8f7f4, roughness: 0.28, clearcoat: 0.72, clearcoatRoughness: 0.16 });
+        const segGeo = makeBevelBoxGeo(THREE, 0.066, 0.086, 0.182, 0.012, 0.008);
         for (let i = 0; i < 6; i++) {
-          const seg = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.085, 0.18), i % 2 === 0 ? matStripeR : matStripeW);
+          const seg = new THREE.Mesh(segGeo, i % 2 === 0 ? matStripeR : matStripeW);
           seg.position.set(0, 0, i * 0.18 + 0.09);
           barrierArmHinge.add(seg);
         }
-        const armTip = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.095, 0.05), mBrass);
+        const armTip = new THREE.Mesh(makeBevelBoxGeo(THREE, 0.074, 0.098, 0.058, 0.012, 0.008), mBrass);
         armTip.position.set(0, 0, 1.09);
-        barrierArmHinge.add(armTip);
+        const pivotBoss = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.12, 16), mSteel);
+        pivotBoss.rotation.z = Math.PI / 2;
+        pivotBoss.position.set(0, 0, 0);
+        const pivotBolt = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.145, 8), mBrass);
+        pivotBolt.rotation.z = Math.PI / 2;
+        barrierArmHinge.add(armTip, pivotBoss, pivotBolt);
+        addAOShadow(s4, 0.0, 0.004, -0.52, 0.90, 0.90, 0.58);
         barrierArmHinge.rotation.x = -mech.barrierAngle;
         s4.add(barrierArmHinge);
 
@@ -4123,7 +4392,20 @@
         clockFace.position.set(-0.46, 0.86, -0.02);
         const cStem = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.24, 10), mAluminum);
         cStem.position.set(-0.46, 0.44, 0);
+        // 12 recessed tick marks around brass metronome/clock ring
+        for (let tk = 0; tk < 12; tk++) {
+          const a = (tk / 12) * Math.PI * 2;
+          const isCard = tk % 3 === 0;
+          const tick = new THREE.Mesh(
+            new THREE.BoxGeometry(isCard ? 0.026 : 0.014, isCard ? 0.072 : 0.044, 0.016),
+            mCharcoal
+          );
+          tick.position.set(-0.46 + Math.sin(a) * 0.34, 0.86 + Math.cos(a) * 0.34, 0.008);
+          tick.rotation.z = -a;
+          s5.add(tick);
+        }
         s5.add(clockRing, clockFace, cStem);
+        addAOShadow(s5, 0.0, 0.004, 0.0, 2.55, 1.45, 0.58);
 
         clockHandPivot = new THREE.Group();
         clockHandPivot.position.set(-0.46, 0.86, 0.025);
@@ -4156,6 +4438,13 @@
         );
         swKnob.rotation.z = Math.PI / 2;
         swKnob.position.y = 0.48;
+        // Tactile knurled grip ribs on red override switch cap
+        for (let kr = -0.08; kr <= 0.08; kr += 0.04) {
+          const rib = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.007, 6, 16), mBrass);
+          rib.rotation.y = Math.PI / 2;
+          rib.position.set(kr, 0.48, 0);
+          overrideSwitchHinge.add(rib);
+        }
         overrideSwitchHinge.add(swShaft, swKnob);
         overrideSwitchHinge.rotation.x = mech.switchAngle;
         s5.add(overrideSwitchHinge);
