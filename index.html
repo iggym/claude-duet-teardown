@@ -1,0 +1,3095 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Claude Duet: Architecture &amp; Blast-Radius Teardown (GA Dec 10, 2026)</title>
+  <meta name="description" content="Single-file interactive 3D architectural teardown of Anthropic Claude Duet (GA December 10, 2026): security isolation, autonomy, unit economics, and multi-agent dynamics.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Crect width='16' height='16' rx='3' fill='%23f8f7f4'/%3E%3Cpath d='M8 2L14 5L8 8L2 5L8 2Z' stroke='%231d4e89' stroke-width='1.4' stroke-linejoin='round'/%3E%3Cpath d='M2 8L8 11L14 8' stroke='%235a4e8c' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M2 11L8 14L14 11' stroke='%231e6f50' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --bg: #f8f7f4;
+      --surface: #ffffff;
+      --surface-glass: rgba(255, 255, 255, 0.84);
+      --surface-glass-strong: rgba(255, 255, 255, 0.94);
+      --surface-alt: #f0eee9;
+      --text: #1c1b18;
+      --text-muted: #5c5952;
+      --border: #ddd9d0;
+      --border-strong: #c9c3b6;
+      --accent: #1d4e89;
+      --status-hard: #1e6f50;
+      --status-hard-bg: rgba(30, 111, 80, 0.10);
+      --status-ood: #1d4e89;
+      --status-ood-bg: rgba(29, 78, 137, 0.10);
+      --status-partial: #9a5b13;
+      --status-partial-bg: rgba(154, 91, 19, 0.11);
+      --status-single: #5a4e8c;
+      --status-single-bg: rgba(90, 78, 140, 0.10);
+      --shadow-sm: 0 2px 8px rgba(28, 27, 24, 0.05);
+      --shadow-md: 0 12px 32px rgba(28, 27, 24, 0.08), 0 2px 6px rgba(28, 27, 24, 0.04);
+      --shadow-lg: 0 20px 50px rgba(28, 27, 24, 0.12), 0 4px 12px rgba(28, 27, 24, 0.06);
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, Cambria, serif;
+      --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(circle at 74% 38%, rgba(255, 255, 255, 0.92) 0%, rgba(248, 247, 244, 0) 58%),
+        radial-gradient(circle at 18% 12%, rgba(29, 78, 137, 0.04) 0%, transparent 45%),
+        linear-gradient(rgba(221, 217, 208, 0.28) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(221, 217, 208, 0.28) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 48px 48px, 48px 48px;
+      color: var(--text);
+      overflow-x: hidden;
+    }
+
+    /* Skip Link */
+    .skip-link {
+      position: fixed;
+      top: -100px;
+      left: 16px;
+      z-index: 200;
+      background: var(--text);
+      color: var(--surface);
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      font-weight: 600;
+      font-size: 0.875rem;
+      text-decoration: none;
+      transition: top 0.15s ease;
+    }
+    .skip-link:focus {
+      top: 16px;
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Fixed 3D Stage */
+    #stage-wrap {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: auto;
+    }
+
+    #diorama-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: pan-y;
+    }
+    #diorama-canvas:active {
+      cursor: grabbing;
+    }
+
+    /* Projected 3D Layer Pins */
+    #layer-pins {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .layer-pin {
+      position: absolute;
+      top: 0;
+      left: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 10px 5px 6px;
+      border: 1px solid var(--border-strong);
+      border-radius: 999px;
+      background: var(--surface-glass-strong);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      box-shadow: var(--shadow-sm);
+      cursor: pointer;
+      pointer-events: auto;
+      transform: translate3d(-9999px, -9999px, 0);
+      transition: opacity 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+    }
+    .layer-pin:hover,
+    .layer-pin:focus-visible,
+    .layer-pin.is-active {
+      border-color: var(--accent);
+      box-shadow: var(--shadow-md);
+      background: var(--surface);
+      outline: none;
+    }
+    .layer-pin:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .layer-pin-index {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      font-weight: 700;
+      color: #fff;
+      background: var(--accent);
+    }
+    .layer-pin[data-layer="1"] .layer-pin-index { background: var(--status-hard); }
+    .layer-pin[data-layer="2"] .layer-pin-index { background: var(--status-ood); }
+    .layer-pin[data-layer="3"] .layer-pin-index { background: var(--status-partial); }
+    .layer-pin[data-layer="4"] .layer-pin-index { background: var(--status-single); }
+    .layer-pin[data-layer="5"] .layer-pin-index { background: var(--text); }
+
+    /* WebGL Fallback Diorama */
+    #fallback-stage {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      align-items: center;
+      justify-content: flex-end;
+      padding: 96px 6vw 110px;
+      pointer-events: none;
+    }
+    #fallback-stage.is-visible {
+      display: flex;
+    }
+    .fallback-stack {
+      position: relative;
+      width: min(460px, 44vw);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      pointer-events: auto;
+      transform: perspective(1000px) rotateX(10deg) rotateY(-14deg);
+      transition: gap 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s ease;
+    }
+    .fallback-stack.is-assembled {
+      gap: 4px;
+      transform: perspective(1000px) rotateX(18deg) rotateY(-18deg);
+    }
+    .fallback-slab {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background: var(--surface-glass-strong);
+      backdrop-filter: blur(12px);
+      box-shadow: var(--shadow-md);
+      cursor: pointer;
+      text-align: left;
+      font-family: inherit;
+      color: var(--text);
+      transition: transform 0.25s ease, border-color 0.2s ease;
+    }
+    .fallback-slab:hover,
+    .fallback-slab:focus-visible {
+      transform: translateX(-8px);
+      border-color: var(--accent);
+      outline: none;
+    }
+    .fallback-slab .slab-tag {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      color: #fff;
+      flex-shrink: 0;
+    }
+    .fallback-slab[data-layer="1"] .slab-tag { background: var(--status-hard); }
+    .fallback-slab[data-layer="2"] .slab-tag { background: var(--status-ood); }
+    .fallback-slab[data-layer="3"] .slab-tag { background: var(--status-partial); }
+    .fallback-slab[data-layer="4"] .slab-tag { background: var(--status-single); }
+    .fallback-slab[data-layer="5"] .slab-tag { background: var(--text); }
+
+    /* Top Header */
+    .site-header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px clamp(16px, 3.5vw, 40px);
+      background: rgba(248, 247, 244, 0.84);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text);
+      min-width: 0;
+    }
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      box-shadow: var(--shadow-sm);
+    }
+    .brand-text {
+      font-family: var(--font-serif);
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .ga-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(30, 111, 80, 0.28);
+      background: var(--status-hard-bg);
+      color: var(--status-hard);
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+    .ga-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--status-hard);
+    }
+
+    .header-nav {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .header-nav a {
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .header-nav a:hover,
+    .header-nav a:focus-visible {
+      background: var(--surface-alt);
+      color: var(--text);
+      outline: none;
+    }
+
+    /* Progress Bar */
+    .scroll-progress {
+      position: fixed;
+      top: 53px;
+      left: 0;
+      right: 0;
+      height: 2px;
+      z-index: 41;
+      background: transparent;
+      pointer-events: none;
+    }
+    .scroll-progress-bar {
+      height: 100%;
+      width: 100%;
+      transform-origin: 0 50%;
+      transform: scaleX(0);
+      background: linear-gradient(90deg, var(--status-hard), var(--accent), var(--status-single));
+    }
+
+    /* 3D Control Dock */
+    .control-dock {
+      position: fixed;
+      right: clamp(16px, 2.5vw, 32px);
+      bottom: 18px;
+      z-index: 35;
+      max-width: min(468px, 42vw);
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .sim-status-toast {
+      max-width: 100%;
+      padding: 9px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background: var(--surface-glass-strong);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: var(--shadow-md);
+      font-size: 0.78rem;
+      line-height: 1.4;
+      color: var(--text);
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      pointer-events: auto;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    .sim-status-toast.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .sim-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-top: 4px;
+      flex-shrink: 0;
+      background: var(--accent);
+    }
+    .sim-status-toast[data-tone="hard"] .sim-dot { background: var(--status-hard); }
+    .sim-status-toast[data-tone="partial"] .sim-dot { background: var(--status-partial); }
+    .sim-status-toast[data-tone="single"] .sim-dot { background: var(--status-single); }
+    .sim-status-toast[data-tone="ood"] .sim-dot { background: var(--status-ood); }
+
+    .sim-approve-btn {
+      margin-top: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--status-hard);
+      background: var(--status-hard);
+      color: #fff;
+      font-size: 0.72rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .sim-approve-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .dock-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 6px;
+      padding: 7px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background: var(--surface-glass-strong);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: var(--shadow-md);
+      pointer-events: auto;
+    }
+
+    .dock-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 11px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .dock-btn:hover {
+      background: var(--surface-alt);
+      border-color: var(--border-strong);
+    }
+    .dock-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .dock-btn.is-active {
+      background: var(--text);
+      border-color: var(--text);
+      color: var(--surface);
+    }
+    .dock-btn[data-sim="injection"] {
+      border-color: rgba(154, 91, 19, 0.35);
+      color: var(--status-partial);
+    }
+    .dock-btn[data-sim="checkout"] {
+      border-color: rgba(30, 111, 80, 0.35);
+      color: var(--status-hard);
+    }
+    .dock-btn[data-sim="poll"] {
+      border-color: rgba(90, 78, 140, 0.35);
+      color: var(--status-single);
+    }
+    .dock-divider {
+      display: none;
+    }
+
+    /* Hint pill */
+    .orbit-hint {
+      position: fixed;
+      left: clamp(16px, 3.5vw, 40px);
+      bottom: 18px;
+      z-index: 20;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.80);
+      backdrop-filter: blur(8px);
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    /* Foreground Editorial Column */
+    main {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      padding: 72px clamp(16px, 3.5vw, 40px) 120px;
+      pointer-events: none;
+    }
+
+    .editorial-rail {
+      width: min(600px, 50vw);
+      pointer-events: auto;
+    }
+
+    /* Hero Card */
+    .hero-section {
+      min-height: calc(100vh - 100px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 28px 0 56px;
+    }
+
+    .glass-panel {
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      padding: clamp(24px, 3vw, 36px);
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+    }
+    .eyebrow-rule {
+      width: 24px;
+      height: 1px;
+      background: var(--border-strong);
+    }
+
+    h1 {
+      margin: 0 0 14px;
+      font-family: var(--font-serif);
+      font-size: clamp(2rem, 3.3vw, 2.85rem);
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    .hero-lead {
+      margin: 0 0 22px;
+      font-size: 0.98rem;
+      color: var(--text-muted);
+      max-width: 54ch;
+    }
+
+    /* 4 Quick-Stat Pills */
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+    .stat-pill {
+      padding: 11px 13px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.88);
+    }
+    .stat-label {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+    }
+    .stat-value {
+      display: block;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border-radius: 999px;
+      border: 1px solid var(--text);
+      background: var(--text);
+      color: var(--surface);
+      font-size: 0.84rem;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    .btn-primary:hover {
+      opacity: 0.9;
+      transform: translateY(-1px);
+    }
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.84rem;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+    }
+    .btn-secondary:hover {
+      background: var(--surface-alt);
+    }
+    .btn-primary:focus-visible,
+    .btn-secondary:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Filter Toolbar */
+    .filter-bar {
+      position: sticky;
+      top: 66px;
+      z-index: 25;
+      margin: 0 0 28px;
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--surface-glass-strong);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .filter-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .filter-title {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+    .toggle-all-btn {
+      padding: 4px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      font-size: 0.72rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .toggle-all-btn:hover {
+      color: var(--text);
+      background: var(--surface-alt);
+    }
+    .toggle-all-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .tablist {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .filter-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .filter-tab:hover {
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+    .filter-tab:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .filter-tab[aria-selected="true"] {
+      background: var(--text);
+      border-color: var(--text);
+      color: var(--surface);
+    }
+    .filter-tab[data-filter="Hard-Blocked"][aria-selected="true"] {
+      background: var(--status-hard);
+      border-color: var(--status-hard);
+    }
+    .filter-tab[data-filter="Out-of-Model"][aria-selected="true"] {
+      background: var(--status-ood);
+      border-color: var(--status-ood);
+    }
+    .filter-tab[data-filter="Partial/Opaque"][aria-selected="true"] {
+      background: var(--status-partial);
+      border-color: var(--status-partial);
+    }
+    .filter-tab[data-filter="Single-Agent"][aria-selected="true"] {
+      background: var(--status-single);
+      border-color: var(--status-single);
+    }
+    .tab-count {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      opacity: 0.8;
+    }
+
+    /* Chapters */
+    .chapter-section {
+      padding: 20px 0 44px;
+      scroll-margin-top: 198px;
+    }
+
+    .chapter-card {
+      background: var(--surface-glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      padding: clamp(20px, 2.5vw, 28px);
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+    .chapter-section.is-current .chapter-card {
+      border-color: var(--border-strong);
+      box-shadow: var(--shadow-lg);
+      background: var(--surface-glass-strong);
+    }
+
+    .chapter-header {
+      margin-bottom: 18px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .chapter-kicker {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+    .chapter-num {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+    }
+    .chapter-layer-btn {
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .chapter-layer-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .chapter-layer-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .chapter-header h2 {
+      margin: 0 0 6px;
+      font-family: var(--font-serif);
+      font-size: clamp(1.35rem, 2.2vw, 1.7rem);
+      font-weight: 700;
+      line-height: 1.2;
+      letter-spacing: -0.015em;
+    }
+    .chapter-desc {
+      margin: 0;
+      font-size: 0.88rem;
+      color: var(--text-muted);
+    }
+
+    /* Accordion Q&A Cards */
+    .qa-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .qa-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      overflow: hidden;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .qa-card:hover {
+      border-color: var(--border-strong);
+    }
+    .qa-card[open] {
+      border-color: var(--border-strong);
+      box-shadow: var(--shadow-sm);
+    }
+    .qa-card[hidden] {
+      display: none;
+    }
+
+    .qa-summary {
+      list-style: none;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 15px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .qa-summary::-webkit-details-marker {
+      display: none;
+    }
+    .qa-summary:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+      border-radius: var(--radius-md);
+    }
+
+    .qa-summary-left {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      min-width: 0;
+    }
+    .qa-chevron {
+      width: 16px;
+      height: 16px;
+      margin-top: 2px;
+      flex-shrink: 0;
+      color: var(--text-muted);
+      transition: transform 0.2s ease;
+    }
+    .qa-card[open] .qa-chevron {
+      transform: rotate(90deg);
+      color: var(--text);
+    }
+    .qa-question {
+      font-size: 0.9rem;
+      font-weight: 650;
+      color: var(--text);
+      line-height: 1.35;
+    }
+
+    .posture-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+      border: 1px solid transparent;
+    }
+    .posture-badge[data-posture="Hard-Blocked"] {
+      background: var(--status-hard-bg);
+      color: var(--status-hard);
+      border-color: rgba(30, 111, 80, 0.24);
+    }
+    .posture-badge[data-posture="Out-of-Model"] {
+      background: var(--status-ood-bg);
+      color: var(--status-ood);
+      border-color: rgba(29, 78, 137, 0.24);
+    }
+    .posture-badge[data-posture="Partial/Opaque"] {
+      background: var(--status-partial-bg);
+      color: var(--status-partial);
+      border-color: rgba(154, 91, 19, 0.26);
+    }
+    .posture-badge[data-posture="Single-Agent"] {
+      background: var(--status-single-bg);
+      color: var(--status-single);
+      border-color: rgba(90, 78, 140, 0.24);
+    }
+
+    .qa-body {
+      padding: 0 15px 15px 40px;
+      font-size: 0.87rem;
+      line-height: 1.6;
+      color: var(--text-muted);
+    }
+    .qa-body p {
+      margin: 0;
+    }
+    .qa-body code {
+      font-family: var(--font-mono);
+      font-size: 0.82em;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .qa-empty-note {
+      display: none;
+      padding: 14px;
+      border-radius: var(--radius-md);
+      border: 1px dashed var(--border-strong);
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      text-align: center;
+    }
+    .qa-empty-note.is-visible {
+      display: block;
+    }
+
+    /* Pricing Strip */
+    .pricing-strip {
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+    .strip-label {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin: 0 0 10px;
+    }
+    .pricing-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .price-cell {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+    }
+    .price-tier {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .price-amount {
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin: 2px 0;
+    }
+    .price-note {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+    .pricing-footnote {
+      margin: 10px 0 0;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    /* Callout Note */
+    .policy-callout {
+      margin-top: 16px;
+      padding: 13px 15px;
+      border-radius: var(--radius-md);
+      border-left: 3px solid var(--status-ood);
+      background: var(--status-ood-bg);
+      font-size: 0.83rem;
+      line-height: 1.5;
+      color: var(--text);
+    }
+    .policy-callout strong {
+      display: block;
+      font-size: 0.78rem;
+      font-family: var(--font-mono);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--status-ood);
+      margin-bottom: 4px;
+    }
+
+    /* Mini Interactive Diagram Section */
+    .diagram-flow {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .diagram-node {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    .diagram-node:hover,
+    .diagram-node:focus-visible {
+      border-color: var(--accent);
+      transform: translateX(3px);
+      outline: none;
+    }
+    .diagram-node-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .node-badge {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 3px 7px;
+      border-radius: 6px;
+      color: #fff;
+      flex-shrink: 0;
+    }
+    .diagram-node[data-layer="1"] .node-badge { background: var(--status-hard); }
+    .diagram-node[data-layer="2"] .node-badge { background: var(--status-ood); }
+    .diagram-node[data-layer="3"] .node-badge { background: var(--status-partial); }
+    .diagram-node[data-layer="4"] .node-badge { background: var(--status-single); }
+    .diagram-node[data-layer="5"] .node-badge { background: var(--text); }
+    .node-title {
+      font-size: 0.85rem;
+      font-weight: 650;
+      display: block;
+    }
+    .node-sub {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      display: block;
+    }
+    .diagram-connector {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.67rem;
+      color: var(--text-muted);
+      padding: 0 12px;
+    }
+
+    /* Checklist */
+    .checklist-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .checklist-progress {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--status-hard);
+    }
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--status-hard);
+      transition: width 0.25s ease;
+    }
+    .checklist-items {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .checklist-item label {
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      padding: 12px 13px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      cursor: pointer;
+      font-size: 0.86rem;
+      line-height: 1.45;
+      color: var(--text);
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .checklist-item label:hover {
+      border-color: var(--border-strong);
+    }
+    .checklist-item input[type="checkbox"] {
+      width: 17px;
+      height: 17px;
+      margin-top: 2px;
+      accent-color: var(--status-hard);
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .checklist-item input[type="checkbox"]:checked + span {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+
+    /* Footer */
+    .editorial-footer {
+      margin-top: 24px;
+      padding: 16px 20px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--surface-glass);
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    /* Layer Inspector Drawer */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(28, 27, 24, 0.18);
+      backdrop-filter: blur(2px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+    }
+    .drawer-backdrop.is-open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .layer-drawer {
+      position: fixed;
+      top: 66px;
+      right: 16px;
+      bottom: 84px;
+      z-index: 70;
+      width: min(400px, calc(100vw - 32px));
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border-strong);
+      background: var(--surface-glass-strong);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transform: translateX(calc(100% + 28px));
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .layer-drawer.is-open {
+      transform: translateX(0);
+    }
+    .drawer-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 18px 20px 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .drawer-kicker {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+    .drawer-head h3 {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: 1.2rem;
+      line-height: 1.25;
+    }
+    .drawer-close {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-size: 1.1rem;
+      line-height: 1;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .drawer-close:hover {
+      background: var(--border);
+    }
+    .drawer-close:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .drawer-body {
+      padding: 16px 20px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      font-size: 0.86rem;
+      line-height: 1.55;
+    }
+    .drawer-summary {
+      margin: 0;
+      color: var(--text);
+    }
+    .drawer-box {
+      padding: 12px 13px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .drawer-box h4 {
+      margin: 0 0 6px;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+    .drawer-box ul {
+      margin: 0;
+      padding-left: 16px;
+      color: var(--text-muted);
+    }
+    .drawer-box li {
+      margin-bottom: 4px;
+    }
+    .drawer-nav-row {
+      display: flex;
+      gap: 8px;
+      padding: 12px 20px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .drawer-nav-row button {
+      flex: 1;
+      padding: 7px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .drawer-nav-row button:hover {
+      border-color: var(--border-strong);
+    }
+
+    /* Reveal animation with CSS fallback */
+    .reveal {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .js-motion .reveal {
+        opacity: 0;
+        transform: translateY(18px);
+        transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .js-motion .reveal.is-visible {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* Responsive: Tablet & Mobile */
+    @media (max-width: 1024px) {
+      .editorial-rail {
+        width: min(540px, 56vw);
+      }
+      .header-nav a:nth-child(n+4) {
+        display: none;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .header-nav {
+        display: none;
+      }
+      .orbit-hint {
+        display: none;
+      }
+      #stage-wrap {
+        height: 46vh;
+        bottom: auto;
+        border-bottom: 1px solid var(--border);
+        background: var(--bg);
+      }
+      #layer-pins {
+        height: 46vh;
+        bottom: auto;
+      }
+      .layer-pin-label {
+        display: none;
+      }
+      #fallback-stage {
+        height: 46vh;
+        bottom: auto;
+        justify-content: center;
+        padding: 64px 16px 16px;
+      }
+      .fallback-stack {
+        width: 100%;
+        transform: none;
+        gap: 6px;
+      }
+      .fallback-slab {
+        padding: 8px 12px;
+        font-size: 0.78rem;
+      }
+      main {
+        padding: calc(46vh + 16px) 14px 130px;
+      }
+      .editorial-rail {
+        width: 100%;
+      }
+      .hero-section {
+        min-height: auto;
+        padding: 8px 0 24px;
+      }
+      .stat-grid,
+      .pricing-grid {
+        grid-template-columns: 1fr;
+      }
+      .control-dock {
+        left: 10px;
+        right: 10px;
+        bottom: 10px;
+        align-items: stretch;
+      }
+      .dock-bar {
+        justify-content: center;
+      }
+      .dock-divider {
+        display: none;
+      }
+      .sim-status-toast {
+        max-width: 100%;
+      }
+      .layer-drawer {
+        top: auto;
+        left: 10px;
+        right: 10px;
+        bottom: 10px;
+        width: auto;
+        max-height: 76vh;
+        transform: translateY(calc(100% + 24px));
+      }
+      .layer-drawer.is-open {
+        transform: translateY(0);
+      }
+      .filter-bar {
+        top: 58px;
+      }
+      .qa-summary {
+        flex-direction: column;
+        gap: 8px;
+      }
+      .qa-body {
+        padding-left: 15px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to teardown content</a>
+
+  <!-- Persistent Fixed 3D Stage -->
+  <div id="stage-wrap" aria-hidden="true">
+    <canvas id="diorama-canvas"></canvas>
+  </div>
+
+  <!-- Interactive Projected 3D Pins -->
+  <div id="layer-pins" aria-label="3D Architecture Layer Selectors">
+    <button type="button" class="layer-pin" data-layer="1" aria-label="Inspect Layer 1: User and Human-in-the-Loop Takeover Plane">
+      <span class="layer-pin-index">L1</span>
+      <span class="layer-pin-label">HITL Takeover Plane</span>
+    </button>
+    <button type="button" class="layer-pin" data-layer="2" aria-label="Inspect Layer 2: Out-of-Model Safety and Approval Gate">
+      <span class="layer-pin-index">L2</span>
+      <span class="layer-pin-label">Safety &amp; Approval Gate</span>
+    </button>
+    <button type="button" class="layer-pin" data-layer="3" aria-label="Inspect Layer 3: External Credential Proxy">
+      <span class="layer-pin-index">L3</span>
+      <span class="layer-pin-label">Credential Proxy</span>
+    </button>
+    <button type="button" class="layer-pin" data-layer="4" aria-label="Inspect Layer 4: Single-Assistant Runtime and Shared Memory">
+      <span class="layer-pin-index">L4</span>
+      <span class="layer-pin-label">Single-Agent Runtime</span>
+    </button>
+    <button type="button" class="layer-pin" data-layer="5" aria-label="Inspect Layer 5: Dedicated Cloud Browser VM">
+      <span class="layer-pin-index">L5</span>
+      <span class="layer-pin-label">Cloud Browser VM</span>
+    </button>
+  </div>
+
+  <!-- Graceful CSS Fallback if WebGL or Three.js is unavailable -->
+  <div id="fallback-stage" aria-label="Interactive isometric layer stack fallback">
+    <div class="fallback-stack" id="fallback-stack">
+      <button type="button" class="fallback-slab" data-layer="1">
+        <span><strong>User &amp; HITL Takeover Plane</strong></span>
+        <span class="slab-tag">L1</span>
+      </button>
+      <button type="button" class="fallback-slab" data-layer="2">
+        <span><strong>Out-of-Model Safety Gate</strong></span>
+        <span class="slab-tag">L2</span>
+      </button>
+      <button type="button" class="fallback-slab" data-layer="3">
+        <span><strong>External Credential Proxy</strong></span>
+        <span class="slab-tag">L3</span>
+      </button>
+      <button type="button" class="fallback-slab" data-layer="4">
+        <span><strong>Single-Assistant &amp; Memory</strong></span>
+        <span class="slab-tag">L4</span>
+      </button>
+      <button type="button" class="fallback-slab" data-layer="5">
+        <span><strong>Dedicated Cloud Browser VM</strong></span>
+        <span class="slab-tag">L5</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Top Header -->
+  <header class="site-header">
+    <a class="brand" href="#hero">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <path d="M8 1.5L14 4.75L8 8L2 4.75L8 1.5Z" stroke="#1d4e89" stroke-width="1.35" stroke-linejoin="round"/>
+          <path d="M2 8L8 11.25L14 8" stroke="#5a4e8c" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M2 11.25L8 14.5L14 11.25" stroke="#1e6f50" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </span>
+      <span class="brand-text">Claude Duet Teardown</span>
+      <span class="ga-badge"><span class="ga-dot" aria-hidden="true"></span>GA Dec 10, 2026</span>
+    </a>
+    <nav class="header-nav" aria-label="Section navigation">
+      <a href="#chapter-1">Security</a>
+      <a href="#chapter-2">Autonomy</a>
+      <a href="#chapter-3">Economics</a>
+      <a href="#chapter-4">Teams</a>
+      <a href="#checklist">Checklist</a>
+    </nav>
+  </header>
+
+  <div class="scroll-progress" aria-hidden="true">
+    <div class="scroll-progress-bar" id="scroll-progress-bar"></div>
+  </div>
+
+  <div class="orbit-hint" aria-hidden="true">Drag to orbit · Click any slab to inspect</div>
+
+  <!-- Floating 3D Control & Simulator Dock -->
+  <div class="control-dock" aria-label="3D simulation controls">
+    <div class="sim-status-toast" id="sim-toast" role="status" aria-live="polite" data-tone="ood">
+      <span class="sim-dot" aria-hidden="true"></span>
+      <div>
+        <div id="sim-toast-text"></div>
+        <button type="button" class="sim-approve-btn" id="sim-approve-btn" hidden>Approve &amp; Hand Control Back</button>
+      </div>
+    </div>
+    <div class="dock-bar">
+      <button type="button" class="dock-btn is-active" id="toggle-explode-btn" aria-pressed="true">Exploded View</button>
+      <button type="button" class="dock-btn" id="toggle-motion-btn">Pause Motion</button>
+      <button type="button" class="dock-btn" id="reset-cam-btn">Reset View</button>
+      <span class="dock-divider" aria-hidden="true"></span>
+      <button type="button" class="dock-btn" data-sim="injection">Simulate Prompt Injection</button>
+      <button type="button" class="dock-btn" data-sim="checkout">Simulate Checkout Approval</button>
+      <button type="button" class="dock-btn" data-sim="poll">Simulate 3:00 AM Poll</button>
+    </div>
+  </div>
+
+  <!-- Main Foreground Editorial Column -->
+  <main id="main-content">
+    <div class="editorial-rail">
+
+      <!-- Hero Section -->
+      <section class="hero-section" id="hero" data-chapter="0">
+        <div class="glass-panel">
+          <div class="eyebrow">
+            <span class="eyebrow-rule" aria-hidden="true"></span>
+            <span>Architectural Security &amp; Blast-Radius Audit</span>
+          </div>
+          <h1>Claude Duet: Architecture &amp; Blast-Radius Teardown</h1>
+          <p class="hero-lead">
+            An interactive, exploded 3D examination of Anthropic Claude Duet (GA December 10, 2026) covering trust boundaries, out-of-model approval gates, credential proxying, unit economics, and Team auto-enablement governance.
+          </p>
+
+          <div class="stat-grid" role="list" aria-label="Executive scorecard metrics">
+            <div class="stat-pill" role="listitem">
+              <span class="stat-label">Isolation</span>
+              <span class="stat-value">Managed Agents Proxy</span>
+            </div>
+            <div class="stat-pill" role="listitem">
+              <span class="stat-label">Polling</span>
+              <span class="stat-value">Every Few Hours</span>
+            </div>
+            <div class="stat-pill" role="listitem">
+              <span class="stat-label">Checkout</span>
+              <span class="stat-value">Stripe Link / Shop Pay</span>
+            </div>
+            <div class="stat-pill" role="listitem">
+              <span class="stat-label">Free Tier</span>
+              <span class="stat-value">None (Paid Plans Only)</span>
+            </div>
+          </div>
+
+          <div class="hero-actions">
+            <a href="#chapter-1" class="btn-primary">Start Teardown</a>
+            <button type="button" class="btn-secondary" id="open-first-layer-btn">Inspect 3D Stack</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Sticky Posture Filter Bar -->
+      <div class="filter-bar" aria-label="Filter teardown findings by posture">
+        <div class="filter-top-row">
+          <span class="filter-title">Filter 14 Q&amp;As by Posture</span>
+          <button type="button" class="toggle-all-btn" id="toggle-all-qa" aria-expanded="false">Expand all</button>
+        </div>
+        <div class="tablist" role="tablist" aria-label="Posture status filters">
+          <button type="button" class="filter-tab" role="tab" aria-selected="true" data-filter="All">All <span class="tab-count">(14)</span></button>
+          <button type="button" class="filter-tab" role="tab" aria-selected="false" data-filter="Hard-Blocked">Hard-Blocked <span class="tab-count">(2)</span></button>
+          <button type="button" class="filter-tab" role="tab" aria-selected="false" data-filter="Out-of-Model">Out-of-Model <span class="tab-count">(5)</span></button>
+          <button type="button" class="filter-tab" role="tab" aria-selected="false" data-filter="Partial/Opaque">Partial/Opaque <span class="tab-count">(5)</span></button>
+          <button type="button" class="filter-tab" role="tab" aria-selected="false" data-filter="Single-Agent">Single-Agent <span class="tab-count">(2)</span></button>
+        </div>
+      </div>
+
+      <!-- Chapter 1: Security, Isolation & Blast Radius -->
+      <section class="chapter-section reveal" id="chapter-1" data-chapter="1" aria-labelledby="ch1-heading">
+        <div class="chapter-card">
+          <div class="chapter-header">
+            <div class="chapter-kicker">
+              <span class="chapter-num">Chapter 01 · Layers 1, 2, 3 &amp; 5</span>
+              <button type="button" class="chapter-layer-btn" data-focus-layer="3">Focus L3 Proxy</button>
+            </div>
+            <h2 id="ch1-heading">Security, Isolation &amp; Blast Radius</h2>
+            <p class="chapter-desc">How Claude Duet separates credentials, browser execution, egress traffic, and human takeover from the task-executing model.</p>
+          </div>
+          <div class="qa-list">
+            <details class="qa-card" data-posture="Out-of-Model" open>
+              <summary class="qa-summary">
+                <span class="qa-summary-left">
+                  <svg class="qa-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 4L10 8L6 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <span class="qa-question">Trust boundary between agent &amp; credentials</span>
+                </span>
+                <span class="posture-badge" data-posture="Out-of-Model">Out-of-Model</span>
+              </summary>
+              <div class="qa-body">
+                <p>Uses Claude Managed Agents credential isolation pattern. Passwords, cookies, and sign-in tokens never enter model context. Passwords go through an in-app phishing-guarded form encrypted with a single-use key held only on the cloud browser VM. API/token calls use placeholders injected out-of-band by an external proxy. 1Password integration listed as coming soon.</p>
+              </div>
+            </details>
+
+            <details class="qa-card" data-posture="Single-Agent">
+              <summary class="qa-summary">
+                <span class="qa-summary-left">
+                  <svg class="qa-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 4L10 8L6 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <span class="qa-question">Multi-bot VM sharing</span>
+                </span>
+                <span class="posture-badge" data-posture="Single-Agent">Single-Agent</span>
+              </summary>
+              <div class="qa-body">
+                <p>Structured as one assistant with topic channels sharing a single memory, rather than parallel independent bots. Cloud browser runs in a dedicated VM separate from the agent process; agent uses fixed commands (<code>open</code>, <code>click</code>, <code>type</code>) and cannot read raw browser cookies.</p>
+              </div>
+            </details>
+
+            <details class="qa-card" data-posture="Partial/Opaque">
+              <summary class="qa-summary">
+                <span class="qa-summary-left">
+                  <svg class="qa-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 4L10 8L6 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <span class="qa-question">Egress filtering &amp; covert exfiltration</span>
+                </span>
+                <span class="posture-badge" data-posture="Partial/Opaque">Partial/Opaque</span>
+              </summary>
+              <div class="qa-body">
+                <p>Out-of-band network egress controls enforced; Team orgs that disabled network egress are excluded from auto-enablement. Granular L7 packet-inspection specs for bodiless GET/HEAD/OPTIONS, DNS tunneling, or unapproved query params to allowlisted domains are not published. Browser uses distinct User-Agent and published Anthropic IP ranges.</p>
+              </div>
+            </details>
+
+            <details class="qa-card" data-posture="Hard-Blocked">
+              <summary class="qa-summary">
+                <span class="qa-summary-left">
+                  <svg class="qa-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 4L10 8L6 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <span class="qa-question">CAPTCHAs, MFA &amp; payment walls</span>
+                </span>
+                <span class="posture-badge" data-posture="Hard-Blocked">Hard-Blocked</span>
+              </summary>
+              <div class="qa-body">
+                <p>As of Dec 10, 2026 GA, supports live browser viewing and human-in-the-loop takeover (unavailable in initial Oct preview). User can watch, take over to clear CAPTCHA/MFA/checkout, and hand control back.</p>
+              </div>
+            </details>
+          </div>
+          <div class="qa-empty-note">No items in this chapter match the selected posture filter.</div>
+        </div>
+      </section>
+
+      <!-- Chapter 2: Autonomy, Memory & Failure Modes -->
+      <section class="chapter-section reveal" id="chapter-2" data-chapter="2" aria-labelledby="ch2-heading">
+        <div class="chapter-card">
+          <div class="chapter-header">
+            <div class="chapter-kicker">
+              <span class="chapter-num">Chapter 02 · Layers 2 &amp; 4</span>
+              <button type="button" class="chapter-layer-btn" data-focus-layer="2">Focus L2 Gate</button>
+            </div>
+            <h2 id="ch2-heading">Autonomy, Memory &amp; Failure Modes</h2>
+            <p class="chapter-desc">Guardrails against runaway background polling, silent memory drift, unauthorized commits, and indirect prompt injection.</p>
+          </div>
+          <div class="qa-list">
+            <details class="qa-card" data-posture="Partial/Opaque">
+              <summary class="qa-summary">
+                <span class="qa-summary-left">
+                  <svg class="qa-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 4L10 8L6 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <span class="qa-question">Auditing &amp; rolling back learned skills/memory</span>
+                </span>
+                <span class="posture-badge" data-posture="Partial/Opaque">Partial/Opaque</span>
+              </summary>
+              <div class="qa-body">
+                <p>Inherits existing Claude account memory, skills, and connected apps; cites inputs (email, file, spreadsheet). No native Git-style diff, version history, or rollback log for silently updated memory inside Duet.</p>
+              </div>
+            </details>
+
+            <details class="qa-card" data-posture="Out-of-Model">
+              <summary class="qa-summary">
+                <span class="qa-summary-left">
+                  <svg class="qa-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 4L10 8L6 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <span class="qa-question">Preventing silent 3:00 AM loops</span>
+                </span>
+                <span class="posture-badge" data-posture="Out-of-Model">Out-of-Model</span>
+              </summary>
+              <div class="qa-body">
+                <p>Checks connected accounts only every few hours rather than continuous event-driven polling. Background checks draw from the unified 5-hour and weekly quota pool shared with Claude Chat and Claude Code. Hitting cap causes a "5-Hour Limit Reached" stall unless pay-as-you-go overflow credits are enabled.</p>
+              </div>
+            </details>
+
+            <details class="qa-card" data-posture="Hard-Blocked">
+              <summary class="qa-summary">
+                <span class="qa-summary-left">
+                  <svg class="qa-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 4L10 8L6 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <span class="qa-question">Drafting vs. committing enforcement</span>
+                </span>
+                <span class="posture-badge" data-posture="Hard-Blocked">Hard-Blocked</span>
+              </summary>
+              <div class="qa-body">
+                <p>Approval gates run outside the task-executing model. Reads/drafts run autonomously; sending messages, payments, signing documents, or deleting data pause the micro-VM for explicit approval showing action, destination, and content. External classifier blocks card numbers and government IDs. Trading securities, moving bank funds, and accessing someone else's account are hard-blocked even with approval.</p>
+              </div>
+            </details>
+
+            <details class="qa-card" data-posture="Out-of-Model">
+              <summary class="qa-summary">
+                <span class="qa-summary-left">
+                  <svg class="qa-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 4L10 8L6 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <span class="qa-question">Multi-party state &amp; indirect prompt injection</span>
+                </span>
+                <span class="posture-badge" data-posture="Out-of-Model">Out-of-Model</span>
+              </summary>
+              <div class="qa-body">
+                <p>Three layers: model safety training, prompt-injection defenses, and an out-of-model auto-mode classifier checking whether actions match user intent. Classifier can miss edge cases or over-flag benign text, so it sits alongside deterministic approval gates.</p>
+              </div>
+            </details>
+          </div>
+          <div class="qa-empty-note">No items in this chapter match the selected posture filter.</div>
+        </div>
+      </section>
+
+      <!-- Chapter 3: Platform Friction & Unit Economics -->
+      <section class="chapter-section reveal" id="chapter-3" data-chapter="3" aria-labelledby="ch3-heading">
+        <div class="chapter-card">
+          <div class="chapter-header">
+            <div class="chapter-kicker">
+              <span class="chapter-num">Chapter 03 · Layer 5 Egress &amp; Checkout</span>
+              <button type="button" class="chapter-layer-btn" data-focus-layer="5">Focus L5 VM</button>
+            </div>
+            <h2 id="ch3-heading">Platform Friction &amp; Unit Economics</h2>
+            <p class="chapter-desc">Connector ecosystem, merchant blocking, virtual card liability, pricing tiers, and context lock-in.</p>
+          </div>
+          <div class="qa-list">
+            <details class="qa-card" data-posture="Partial/Opaque">
+              <summary class="qa-summary">
+                <span class="qa-summary-left">
+                  <svg class="qa-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 4L10 8L6 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <span class="qa-question">Surviving merchant &amp; platform pushback</span>
+                </span>
+                <span class="posture-badge" data-posture="Partial/Opaque">Partial/Opaque</span>
+              </summary>
+              <div class="qa-body">
+                <p>Prioritizes official APIs and MCPs (15,000+ connectors and plugins in Claude Marketplace as of Dec 10, 2026). Falls back to cloud browser; several major websites chose to block Duet via its published User-Agent and IP ranges. Checkout uses one-time merchant-locked virtual cards via Stripe Link or Shopify Shop Pay (US).</p>
+              </div>
+            </details>
+
+            <details class="qa-card" data-posture="Partial/Opaque">
+              <summary class="qa-summary">
+                <span class="qa-summary-left">
+                  <svg class="qa-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 4L10 8L6 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <span class="qa-question">Liability on unauthorized transactions</span>
+                </span>
+                <span class="posture-badge" data-posture="Partial/Opaque">Partial/Opaque</span>
+              </summary>
+              <div class="qa-body">
+                <p>Explicit per-transaction approval via single-use virtual card (Stripe Link or Shop Pay). No platform-backed chargeback guarantee or transaction insurance advertised; liability generally flows back to user and payment-rail dispute rules.</p>
+              </div>
+            </details>
+
+            <details class="qa-card" data-posture="Out-of-Model">
+              <summary class="qa-summary">
+                <span class="qa-summary-left">
+                  <svg class="qa-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 4L10 8L6 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <span class="qa-question">Compute/API unit economics</span>
+                </span>
+                <span class="posture-badge" data-posture="Out-of-Model">Out-of-Model</span>
+              </summary>
+              <div class="qa-body">
+                <p>No free tier. Bundled in Pro ($20/mo, $17 annual), Max ($100/mo), Ultra ($200/mo), Team ($20–$25/seat standard, $100–$125/seat premium). Enterprise private beta ($20/seat/mo + API usage). Margins protected via few-hour polling throttle and unified 5-hour/weekly quota pool. Custom hosted Managed Agents loops bill $0.08/active session-hour + Opus 5.5 token rates.</p>
+              </div>
+            </details>
+
+            <details class="qa-card" data-posture="Partial/Opaque">
+              <summary class="qa-summary">
+                <span class="qa-summary-left">
+                  <svg class="qa-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 4L10 8L6 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <span class="qa-question">Context portability</span>
+                </span>
+                <span class="posture-badge" data-posture="Partial/Opaque">Partial/Opaque</span>
+              </summary>
+              <div class="qa-body">
+                <p>MCP connectors are portable and standard skills/prompts can be reused. Accumulated conversational memory and hosted runtime state remain tied to Claude subscription and Anthropic ecosystem.</p>
+              </div>
+            </details>
+          </div>
+          <div class="qa-empty-note">No items in this chapter match the selected posture filter.</div>
+
+          <div class="pricing-strip" aria-label="Claude Duet Pricing Comparison">
+            <p class="strip-label">Subscription &amp; Managed Agents Pricing (No Free Tier)</p>
+            <div class="pricing-grid">
+              <div class="price-cell">
+                <div class="price-tier">Pro</div>
+                <div class="price-amount">$20/mo</div>
+                <div class="price-note">$17/mo billed annually</div>
+              </div>
+              <div class="price-cell">
+                <div class="price-tier">Max</div>
+                <div class="price-amount">$100/mo</div>
+                <div class="price-note">Unified 5-hr &amp; weekly pool</div>
+              </div>
+              <div class="price-cell">
+                <div class="price-tier">Ultra</div>
+                <div class="price-amount">$200/mo</div>
+                <div class="price-note">Unified 5-hr &amp; weekly pool</div>
+              </div>
+              <div class="price-cell">
+                <div class="price-tier">Team</div>
+                <div class="price-amount">$20–$25 / $100–$125</div>
+                <div class="price-note">Standard / Premium per seat</div>
+              </div>
+            </div>
+            <p class="pricing-footnote">
+              Enterprise private beta: <strong>$20/seat/mo + API usage</strong>. Custom hosted Managed Agents loops: <strong>$0.08/active session-hour + Opus 5.5 token rates</strong>.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Chapter 4: Multi-Agent & Team Dynamics -->
+      <section class="chapter-section reveal" id="chapter-4" data-chapter="4" aria-labelledby="ch4-heading">
+        <div class="chapter-card">
+          <div class="chapter-header">
+            <div class="chapter-kicker">
+              <span class="chapter-num">Chapter 04 · Layers 3 &amp; 4 Identity</span>
+              <button type="button" class="chapter-layer-btn" data-focus-layer="4">Focus L4 Runtime</button>
+            </div>
+            <h2 id="ch4-heading">Multi-Agent &amp; Team Dynamics</h2>
+            <p class="chapter-desc">Single-assistant topic channels, human approval latency, and individual OAuth scoping under org policies.</p>
+          </div>
+          <div class="qa-list">
+            <details class="qa-card" data-posture="Single-Agent">
+              <summary class="qa-summary">
+                <span class="qa-summary-left">
+                  <svg class="qa-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 4L10 8L6 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <span class="qa-question">Multi-bot handoff synchronization</span>
+                </span>
+                <span class="posture-badge" data-posture="Single-Agent">Single-Agent</span>
+              </summary>
+              <div class="qa-body">
+                <p>Single assistant with topic channels avoids cross-bot filesystem race conditions by design. Primary stale-state risk is human-induced latency during async approval pauses if external CRM/ticket state changes before sign-off.</p>
+              </div>
+            </details>
+
+            <details class="qa-card" data-posture="Out-of-Model">
+              <summary class="qa-summary">
+                <span class="qa-summary-left">
+                  <svg class="qa-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 4L10 8L6 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <span class="qa-question">Access scoping in shared workspaces</span>
+                </span>
+                <span class="posture-badge" data-posture="Out-of-Model">Out-of-Model</span>
+              </summary>
+              <div class="qa-body">
+                <p>Team plans auto-enabled Dec 17, 2026 unless disabled by an owner. Seat/org governance excludes model training on content by default. Actions execute under the individual user's connected apps and OAuth identity, not a shared org-wide service account.</p>
+              </div>
+            </details>
+          </div>
+          <div class="qa-empty-note">No items in this chapter match the selected posture filter.</div>
+
+          <div class="policy-callout" role="note">
+            <strong>Team Auto-Enablement Policy · December 17, 2026</strong>
+            Team plans are auto-enabled on Dec 17, 2026 unless explicitly disabled by an owner. Team orgs that disabled network egress are excluded from auto-enablement. Model training on content is excluded by default.
+          </div>
+        </div>
+      </section>
+
+      <!-- Interactive Trust Boundary Diagram Card -->
+      <section class="chapter-section reveal" id="trust-diagram" aria-labelledby="diagram-heading">
+        <div class="chapter-card">
+          <div class="chapter-header">
+            <div class="chapter-kicker">
+              <span class="chapter-num">Reference Flow · Interactive Stack</span>
+            </div>
+            <h2 id="diagram-heading">Trust Boundary &amp; Approval Flow</h2>
+            <p class="chapter-desc">Select any boundary below to fly the 3D camera directly to that slab and open its detailed teardown drawer.</p>
+          </div>
+          <div class="diagram-flow">
+            <button type="button" class="diagram-node" data-layer="1">
+              <span class="diagram-node-left">
+                <span class="node-badge">L1</span>
+                <span>
+                  <span class="node-title">User &amp; Human-in-the-Loop Takeover Plane</span>
+                  <span class="node-sub">Live browser view · CAPTCHA/MFA/checkout handoff (Dec 10 GA)</span>
+                </span>
+              </span>
+              <span aria-hidden="true">→</span>
+            </button>
+            <div class="diagram-connector" aria-hidden="true">↕ pause / explicit approval (action, destination, content)</div>
+            <button type="button" class="diagram-node" data-layer="2">
+              <span class="diagram-node-left">
+                <span class="node-badge">L2</span>
+                <span>
+                  <span class="node-title">Out-of-Model Safety &amp; Approval Gate</span>
+                  <span class="node-sub">Auto-mode classifier · hard blocks (securities, bank, card/ID)</span>
+                </span>
+              </span>
+              <span aria-hidden="true">→</span>
+            </button>
+            <div class="diagram-connector" aria-hidden="true">↕ intent check · deterministic commit gate</div>
+            <button type="button" class="diagram-node" data-layer="3">
+              <span class="diagram-node-left">
+                <span class="node-badge">L3</span>
+                <span>
+                  <span class="node-title">External Credential Proxy (Managed Agents)</span>
+                  <span class="node-sub">Out-of-band OAuth/API secrets · placeholder tokens only inward</span>
+                </span>
+              </span>
+              <span aria-hidden="true">→</span>
+            </button>
+            <div class="diagram-connector" aria-hidden="true">↕ raw secrets never enter model context</div>
+            <button type="button" class="diagram-node" data-layer="4">
+              <span class="diagram-node-left">
+                <span class="node-badge">L4</span>
+                <span>
+                  <span class="node-title">Single-Assistant Runtime &amp; Shared Memory</span>
+                  <span class="node-sub">One assistant + topic channels · no Git diff/rollback log</span>
+                </span>
+              </span>
+              <span aria-hidden="true">→</span>
+            </button>
+            <div class="diagram-connector" aria-hidden="true">↕ fixed commands only: open, click, type</div>
+            <button type="button" class="diagram-node" data-layer="5">
+              <span class="diagram-node-left">
+                <span class="node-badge">L5</span>
+                <span>
+                  <span class="node-title">Dedicated Cloud Browser VM &amp; Egress Gate</span>
+                  <span class="node-sub">No raw cookie access · 15,000+ MCPs · Stripe Link / Shop Pay</span>
+                </span>
+              </span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Vendor Due-Diligence Checklist -->
+      <section class="chapter-section reveal" id="checklist" aria-labelledby="checklist-heading">
+        <div class="chapter-card">
+          <div class="chapter-header">
+            <div class="chapter-kicker">
+              <span class="chapter-num">Governance · Persisted Locally</span>
+              <button type="button" class="chapter-layer-btn" id="reset-checks-btn">Reset checklist</button>
+            </div>
+            <h2 id="checklist-heading">Vendor Due-Diligence Checklist</h2>
+            <p class="chapter-desc">Track your organization's Claude Duet readiness checks. State is saved automatically in <code>localStorage</code> under <code>claude-duet-teardown-checks</code>.</p>
+          </div>
+
+          <div class="checklist-meta">
+            <span class="checklist-progress" id="checklist-progress">0 / 5 verified</span>
+            <span style="font-size:0.74rem; color:var(--text-muted);">Local browser persistence</span>
+          </div>
+          <div class="progress-track" aria-hidden="true">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+
+          <ul class="checklist-items" id="checklist-items">
+            <li class="checklist-item">
+              <label>
+                <input type="checkbox" data-check-id="c1">
+                <span>Confirm whether L7 egress rules block bodiless GET/HEAD/OPTIONS and DNS tunneling on allowlisted domains.</span>
+              </label>
+            </li>
+            <li class="checklist-item">
+              <label>
+                <input type="checkbox" data-check-id="c2">
+                <span>Verify Team org egress setting before Dec 17, 2026 auto-enablement policy applies.</span>
+              </label>
+            </li>
+            <li class="checklist-item">
+              <label>
+                <input type="checkbox" data-check-id="c3">
+                <span>Document which workflows hit the 5-hour quota pool vs. requiring pay-as-you-go overflow.</span>
+              </label>
+            </li>
+            <li class="checklist-item">
+              <label>
+                <input type="checkbox" data-check-id="c4">
+                <span>Map high-risk sites that block Duet's published User-Agent or Anthropic IP ranges.</span>
+              </label>
+            </li>
+            <li class="checklist-item">
+              <label>
+                <input type="checkbox" data-check-id="c5">
+                <span>Audit MCP connector scopes so individual OAuth tokens follow least-privilege rules.</span>
+              </label>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <footer class="editorial-footer">
+        Ground-truth facts compiled exclusively from <code>docs/content-data.md</code> for Anthropic Claude Duet (GA December 10, 2026). Zero-build static HTML5 architecture ready for Cloudflare Pages deployment.
+      </footer>
+    </div>
+  </main>
+
+  <!-- Slide-Over Layer Teardown Drawer -->
+  <div class="drawer-backdrop" id="drawer-backdrop" aria-hidden="true"></div>
+  <aside class="layer-drawer" id="layer-drawer" role="dialog" aria-modal="false" aria-labelledby="drawer-title" aria-hidden="true">
+    <div class="drawer-head">
+      <div>
+        <div class="drawer-kicker" id="drawer-kicker">Layer 1 · Trust Boundary</div>
+        <h3 id="drawer-title">User &amp; Human-in-the-Loop Takeover Plane</h3>
+      </div>
+      <button type="button" class="drawer-close" id="drawer-close" aria-label="Close layer inspector">&times;</button>
+    </div>
+    <div class="drawer-body" id="drawer-body"></div>
+    <div class="drawer-nav-row">
+      <button type="button" id="drawer-prev">← Previous Layer</button>
+      <button type="button" id="drawer-next">Next Layer →</button>
+    </div>
+  </aside>
+
+  <!-- Pinned HTTPS CDN Dependencies -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" crossorigin="anonymous"></script>
+
+  <!-- Single Application Script Block -->
+  <script>
+    (function () {
+      'use strict';
+
+      let THREE = window.THREE || null;
+      const STORAGE_KEY = 'claude-duet-teardown-checks';
+      const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      document.documentElement.classList.add('js-motion');
+
+      // --- Ground-Truth Layer Specs (sourced strictly from docs/content-data.md) ---
+      const LAYERS = {
+        1: {
+          num: 1,
+          label: 'Layer 1 · Human Boundary',
+          title: 'User & Human-in-the-Loop Takeover Plane',
+          posture: 'Hard-Blocked',
+          y: 3.2,
+          color: '#1e6f50',
+          summary: 'As of December 10, 2026 GA, Claude Duet supports live browser viewing and human-in-the-loop takeover (unavailable in the initial October preview). Users watch in real time, clear friction walls, and hand control back.',
+          controls: [
+            'Live browser viewing during remote execution.',
+            'Pause micro-VM before sending messages, making payments, signing documents, or deleting data.',
+            'Approval dialog displays action, destination, and content before commit.',
+            'Interactive takeover for CAPTCHA, MFA, and checkout walls.'
+          ],
+          risks: [
+            'Human-induced latency during async approval pauses can cause stale CRM/ticket state before sign-off.',
+            'No platform-backed chargeback guarantee or transaction insurance advertised.'
+          ]
+        },
+        2: {
+          num: 2,
+          label: 'Layer 2 · Out-of-Model Control',
+          title: 'Out-of-Model Safety & Approval Gate',
+          posture: 'Out-of-Model',
+          y: 1.6,
+          color: '#1d4e89',
+          summary: 'Approval gates and the auto-mode classifier operate outside the task-executing model. Reads and drafts run autonomously; high-risk commits are intercepted deterministically.',
+          controls: [
+            'Three-layer defense: model safety training, prompt-injection defenses, and out-of-model auto-mode classifier.',
+            'External classifier blocks raw card numbers and government IDs.',
+            'Hard-blocked even with user approval: trading securities, moving bank funds, and accessing someone else’s account.'
+          ],
+          risks: [
+            'Auto-mode classifier can miss edge cases or over-flag benign text, so it must sit beside deterministic approval gates.'
+          ]
+        },
+        3: {
+          num: 3,
+          label: 'Layer 3 · Credential Isolation',
+          title: 'External Credential Proxy (Managed Agents)',
+          posture: 'Out-of-Model',
+          y: 0.0,
+          color: '#9a5b13',
+          summary: 'Follows the Claude Managed Agents credential isolation pattern so passwords, cookies, and sign-in tokens never enter model context.',
+          controls: [
+            'Passwords enter through an in-app phishing-guarded form encrypted with a single-use key held only on the cloud browser VM.',
+            'API and token calls use placeholder tokens; real secrets are injected out-of-band by the external proxy.',
+            'Actions run under the individual user’s connected apps and OAuth identity, not a shared org-wide service account.'
+          ],
+          risks: [
+            '1Password integration is listed as coming soon.',
+            'Least-privilege OAuth scoping on MCP connectors must be audited per org.'
+          ]
+        },
+        4: {
+          num: 4,
+          label: 'Layer 4 · Runtime & Memory',
+          title: 'Single-Assistant Runtime & Shared Memory',
+          posture: 'Single-Agent',
+          y: -1.6,
+          color: '#5a4e8c',
+          summary: 'Structured as one assistant with branching topic channels sharing a single memory rather than parallel independent bots. Prevents cross-bot filesystem race conditions by design.',
+          controls: [
+            'Inherits existing Claude account memory, skills, and connected apps; cites inputs (email, file, spreadsheet).',
+            'Polls connected accounts only every few hours instead of continuous event-driven polling.',
+            'Unified 5-hour and weekly quota pool shared with Claude Chat and Claude Code.'
+          ],
+          risks: [
+            'No native Git-style diff, version history, or rollback log for silently updated memory inside Duet.',
+            'Hitting the quota cap causes a "5-Hour Limit Reached" stall unless pay-as-you-go overflow credits are enabled.',
+            'Accumulated memory and hosted runtime state stay tied to the Anthropic ecosystem.'
+          ]
+        },
+        5: {
+          num: 5,
+          label: 'Layer 5 · Sandbox & Egress',
+          title: 'Dedicated Cloud Browser VM & Egress Gate',
+          posture: 'Partial/Opaque',
+          y: -3.2,
+          color: '#1c1b18',
+          summary: 'Dedicated cloud browser VM runs separately from the agent process. Prioritizes 15,000+ official API/MCP connectors in Claude Marketplace before falling back to browser automation.',
+          controls: [
+            'Agent interacts via fixed commands only (open, click, type) and cannot read raw browser cookies.',
+            'Distinct User-Agent and published Anthropic IP ranges.',
+            'Checkout uses one-time merchant-locked virtual cards via Stripe Link or Shopify Shop Pay (US).'
+          ],
+          risks: [
+            'Granular L7 packet-inspection specs (bodiless GET/HEAD/OPTIONS, DNS tunneling, unapproved query params) are not published.',
+            'Several major websites chose to block Duet via its published User-Agent and IP ranges.',
+            'Team orgs that disabled network egress are excluded from Dec 17, 2026 auto-enablement.'
+          ]
+        }
+      };
+
+      // --- UI References ---
+      const simToast = document.getElementById('sim-toast');
+      const simToastText = document.getElementById('sim-toast-text');
+      const simApproveBtn = document.getElementById('sim-approve-btn');
+      const toggleExplodeBtn = document.getElementById('toggle-explode-btn');
+      const toggleMotionBtn = document.getElementById('toggle-motion-btn');
+      const resetCamBtn = document.getElementById('reset-cam-btn');
+      const drawer = document.getElementById('layer-drawer');
+      const drawerBackdrop = document.getElementById('drawer-backdrop');
+      const drawerKicker = document.getElementById('drawer-kicker');
+      const drawerTitle = document.getElementById('drawer-title');
+      const drawerBody = document.getElementById('drawer-body');
+      const drawerClose = document.getElementById('drawer-close');
+      const drawerPrev = document.getElementById('drawer-prev');
+      const drawerNext = document.getElementById('drawer-next');
+      const fallbackStage = document.getElementById('fallback-stage');
+      const fallbackStack = document.getElementById('fallback-stack');
+      const pinsContainer = document.getElementById('layer-pins');
+      const pinEls = Array.from(document.querySelectorAll('.layer-pin'));
+
+      let activeLayer = null;
+      let isExploded = true;
+      let motionPaused = prefersReducedMotion;
+      let toastTimer = null;
+
+      function updateMotionButton() {
+        toggleMotionBtn.textContent = motionPaused ? 'Play Motion' : 'Pause Motion';
+      }
+      updateMotionButton();
+
+      function showToast(text, tone = 'ood', opts = {}) {
+        if (toastTimer) {
+          clearTimeout(toastTimer);
+          toastTimer = null;
+        }
+        simToast.dataset.tone = tone;
+        simToastText.textContent = text;
+        simApproveBtn.hidden = !opts.showApprove;
+        simToast.classList.add('is-visible');
+        if (!opts.sticky) {
+          toastTimer = setTimeout(() => {
+            simToast.classList.remove('is-visible');
+          }, opts.duration || 5200);
+        }
+      }
+
+      // --- Layer Drawer Logic ---
+      function openLayerDrawer(layerNum) {
+        const data = LAYERS[layerNum];
+        if (!data) return;
+        activeLayer = layerNum;
+        drawerKicker.textContent = `${data.label} · ${data.posture}`;
+        drawerTitle.textContent = data.title;
+        drawerBody.innerHTML = '';
+
+        const p = document.createElement('p');
+        p.className = 'drawer-summary';
+        p.textContent = data.summary;
+        drawerBody.appendChild(p);
+
+        const cBox = document.createElement('div');
+        cBox.className = 'drawer-box';
+        const cHead = document.createElement('h4');
+        cHead.textContent = 'Verified Controls & Architecture';
+        const cList = document.createElement('ul');
+        data.controls.forEach(item => {
+          const li = document.createElement('li');
+          li.textContent = item;
+          cList.appendChild(li);
+        });
+        cBox.appendChild(cHead);
+        cBox.appendChild(cList);
+        drawerBody.appendChild(cBox);
+
+        const rBox = document.createElement('div');
+        rBox.className = 'drawer-box';
+        const rHead = document.createElement('h4');
+        rHead.textContent = 'Residual Risks & Opaque Edges';
+        const rList = document.createElement('ul');
+        data.risks.forEach(item => {
+          const li = document.createElement('li');
+          li.textContent = item;
+          rList.appendChild(li);
+        });
+        rBox.appendChild(rHead);
+        rBox.appendChild(rList);
+        drawerBody.appendChild(rBox);
+
+        drawer.classList.add('is-open');
+        drawer.setAttribute('aria-hidden', 'false');
+        drawerBackdrop.classList.add('is-open');
+
+        pinEls.forEach(el => {
+          el.classList.toggle('is-active', Number(el.dataset.layer) === layerNum);
+        });
+
+        focusCameraOnLayer(layerNum);
+      }
+
+      function closeLayerDrawer() {
+        activeLayer = null;
+        drawer.classList.remove('is-open');
+        drawer.setAttribute('aria-hidden', 'true');
+        drawerBackdrop.classList.remove('is-open');
+        pinEls.forEach(el => el.classList.remove('is-active'));
+        resetCameraFocus();
+      }
+
+      drawerClose.addEventListener('click', closeLayerDrawer);
+      drawerBackdrop.addEventListener('click', closeLayerDrawer);
+      drawerPrev.addEventListener('click', () => {
+        const next = activeLayer ? ((activeLayer + 3) % 5) + 1 : 1;
+        openLayerDrawer(next);
+      });
+      drawerNext.addEventListener('click', () => {
+        const next = activeLayer ? (activeLayer % 5) + 1 : 1;
+        openLayerDrawer(next);
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && drawer.classList.contains('is-open')) {
+          closeLayerDrawer();
+        }
+      });
+
+      document.getElementById('open-first-layer-btn').addEventListener('click', () => openLayerDrawer(1));
+
+      pinEls.forEach(el => {
+        el.addEventListener('click', () => openLayerDrawer(Number(el.dataset.layer)));
+      });
+      document.querySelectorAll('.fallback-slab, .diagram-node').forEach(el => {
+        el.addEventListener('click', () => openLayerDrawer(Number(el.dataset.layer)));
+      });
+      document.querySelectorAll('[data-focus-layer]').forEach(el => {
+        el.addEventListener('click', () => openLayerDrawer(Number(el.dataset.focusLayer)));
+      });
+
+      // --- Posture Filter Tabs (ARIA tablist + keyboard support) ---
+      const filterTabs = Array.from(document.querySelectorAll('.filter-tab'));
+      const qaCards = Array.from(document.querySelectorAll('.qa-card'));
+      const toggleAllBtn = document.getElementById('toggle-all-qa');
+
+      function applyFilter(posture) {
+        filterTabs.forEach(tab => {
+          const selected = tab.dataset.filter === posture;
+          tab.setAttribute('aria-selected', String(selected));
+          tab.tabIndex = selected ? 0 : -1;
+        });
+
+        qaCards.forEach(card => {
+          const match = posture === 'All' || card.dataset.posture === posture;
+          card.hidden = !match;
+        });
+
+        document.querySelectorAll('.chapter-section[data-chapter]').forEach(section => {
+          const cards = section.querySelectorAll('.qa-card');
+          if (!cards.length) return;
+          const visible = section.querySelectorAll('.qa-card:not([hidden])').length;
+          const note = section.querySelector('.qa-empty-note');
+          if (note) note.classList.toggle('is-visible', visible === 0);
+        });
+
+        syncToggleAllState();
+      }
+
+      function syncToggleAllState() {
+        const visibleCards = qaCards.filter(c => !c.hidden);
+        const allOpen = visibleCards.length > 0 && visibleCards.every(c => c.open);
+        toggleAllBtn.setAttribute('aria-expanded', String(allOpen));
+        toggleAllBtn.textContent = allOpen ? 'Collapse all' : 'Expand all';
+      }
+
+      filterTabs.forEach((tab, idx) => {
+        tab.tabIndex = idx === 0 ? 0 : -1;
+        tab.addEventListener('click', () => applyFilter(tab.dataset.filter));
+        tab.addEventListener('keydown', (e) => {
+          if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+            e.preventDefault();
+            const dir = e.key === 'ArrowRight' ? 1 : -1;
+            const next = filterTabs[(idx + dir + filterTabs.length) % filterTabs.length];
+            next.focus();
+            applyFilter(next.dataset.filter);
+          }
+        });
+      });
+
+      toggleAllBtn.addEventListener('click', () => {
+        const expand = toggleAllBtn.getAttribute('aria-expanded') !== 'true';
+        qaCards.filter(c => !c.hidden).forEach(c => { c.open = expand; });
+        syncToggleAllState();
+      });
+
+      qaCards.forEach(card => {
+        card.addEventListener('toggle', syncToggleAllState);
+      });
+
+      // --- Vendor Due-Diligence Checklist (localStorage) ---
+      const checkboxes = Array.from(document.querySelectorAll('#checklist-items input[type="checkbox"]'));
+      const progressText = document.getElementById('checklist-progress');
+      const progressFill = document.getElementById('progress-fill');
+      const resetChecksBtn = document.getElementById('reset-checks-btn');
+
+      function loadChecks() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+          checkboxes.forEach(cb => {
+            cb.checked = Boolean(saved[cb.dataset.checkId]);
+          });
+        } catch (err) {
+          // Ignore storage access errors in private browsing
+        }
+        renderCheckProgress();
+      }
+
+      function saveChecks() {
+        const state = {};
+        checkboxes.forEach(cb => { state[cb.dataset.checkId] = cb.checked; });
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          // Ignore quota/storage errors
+        }
+        renderCheckProgress();
+      }
+
+      function renderCheckProgress() {
+        const done = checkboxes.filter(cb => cb.checked).length;
+        const total = checkboxes.length;
+        progressText.textContent = `${done} / ${total} verified`;
+        progressFill.style.width = `${(done / total) * 100}%`;
+      }
+
+      checkboxes.forEach(cb => cb.addEventListener('change', saveChecks));
+      resetChecksBtn.addEventListener('click', () => {
+        checkboxes.forEach(cb => { cb.checked = false; });
+        saveChecks();
+      });
+      loadChecks();
+
+      // --- 3D Diorama Engine (Three.js + Graceful Fallback) ---
+      let webglReady = false;
+      let scene, camera, renderer, rootGroup;
+      let slabGroups = [];
+      let guideLines = [];
+      let ambientPackets = [];
+      let simPacketMesh = null;
+      let simRingMesh = null;
+      let activeSim = null; // { type, t, pausedAtGate, curve, color }
+      let hoveredSlab = null;
+
+      // Camera state (smoothly lerped)
+      const camTarget = { x: -2.2, y: 0.15, z: 0 };
+      const camCurrent = { x: -2.2, y: 0.15, z: 0 };
+      const orbitGoal = { yaw: -0.58, pitch: 0.36, dist: 15.2 };
+      const orbitCurr = { yaw: -0.58, pitch: 0.36, dist: 15.2 };
+      const parallax = { x: 0, y: 0 };
+      let isDragging = false;
+      let dragStart = { x: 0, y: 0, yaw: 0, pitch: 0 };
+      let explodeFactor = 1.0;
+      let explodeGoal = 1.0;
+      let pointerDownPos = { x: 0, y: 0 };
+
+      const chapterCamPresets = {
+        0: { x: -2.2, y: 0.15, z: 0, yaw: -0.58, pitch: 0.36, dist: 15.2 },
+        1: { x: -1.8, y: 0.4,  z: 0, yaw: -0.42, pitch: 0.32, dist: 13.8 },
+        2: { x: -1.9, y: 0.25, z: 0, yaw: -0.78, pitch: 0.38, dist: 13.4 },
+        3: { x: -1.6, y: -2.1, z: 0, yaw: -0.48, pitch: 0.28, dist: 12.6 },
+        4: { x: -1.8, y: -0.9, z: 0, yaw: -0.82, pitch: 0.34, dist: 12.8 }
+      };
+
+      let currentChapter = 0;
+
+      function applyCameraPreset(preset) {
+        const isMobile = window.innerWidth <= 768;
+        camTarget.x = isMobile ? 0 : preset.x;
+        camTarget.y = preset.y;
+        camTarget.z = preset.z;
+        orbitGoal.yaw = preset.yaw;
+        orbitGoal.pitch = preset.pitch;
+        orbitGoal.dist = isMobile ? preset.dist * 1.18 : preset.dist;
+      }
+
+      function focusCameraOnLayer(layerNum) {
+        const data = LAYERS[layerNum];
+        if (!data || !webglReady) return;
+        const isMobile = window.innerWidth <= 768;
+        camTarget.x = isMobile ? 0 : -1.0;
+        camTarget.y = data.y * (explodeGoal * 0.65 + 0.35);
+        camTarget.z = 0;
+        orbitGoal.dist = isMobile ? 12.5 : 10.6;
+        orbitGoal.pitch = 0.30;
+      }
+
+      function resetCameraFocus() {
+        applyCameraPreset(chapterCamPresets[currentChapter] || chapterCamPresets[0]);
+      }
+
+      function triggerSimulation(type) {
+        if (!webglReady) {
+          if (type === 'injection') {
+            showToast('Indirect prompt injection intercepted & bounced by Layer 2 Out-of-Model Classifier.', 'partial');
+          } else if (type === 'checkout') {
+            showToast('Checkout action paused at Layer 1 pending explicit human approval (Stripe Link / Shop Pay single-use card).', 'hard', { showApprove: true, sticky: true });
+          } else {
+            showToast('Scheduled multi-hour poll traversed L4 → L3 Proxy → L5 VM using the unified 5-hour quota pool.', 'single');
+          }
+          return;
+        }
+
+        const scaleY = (y) => y * (0.34 + 0.66 * explodeFactor);
+
+        if (type === 'injection') {
+          activeSim = {
+            type: 'injection',
+            t: 0,
+            paused: false,
+            ringTriggered: false,
+            waypoints: [
+              new THREE.Vector3(2.9, scaleY(-3.2), 1.0),
+              new THREE.Vector3(0.4, scaleY(-3.2), 0.2),
+              new THREE.Vector3(0.0, scaleY(-1.6), 0.0),
+              new THREE.Vector3(0.0, scaleY(0.0), 0.0),
+              new THREE.Vector3(0.0, scaleY(1.45), 0.0),
+              new THREE.Vector3(-1.9, scaleY(2.2), 1.5),
+              new THREE.Vector3(-3.3, scaleY(1.6), 2.3)
+            ],
+            color: 0x9a5b13,
+            bounceAt: 0.62
+          };
+          showToast('Simulating indirect prompt injection from L5 VM → intercepted & bounced at L2 Out-of-Model Classifier.', 'partial', { duration: 5400 });
+          focusCameraOnLayer(2);
+        } else if (type === 'checkout') {
+          activeSim = {
+            type: 'checkout',
+            t: 0,
+            paused: false,
+            freezeAt: 0.78,
+            waypoints: [
+              new THREE.Vector3(0.0, scaleY(-1.6), 0.0),
+              new THREE.Vector3(0.0, scaleY(0.0), 0.0),
+              new THREE.Vector3(0.0, scaleY(1.6), 0.0),
+              new THREE.Vector3(0.0, scaleY(3.25), 0.0),
+              new THREE.Vector3(2.8, scaleY(-3.2), 0.5)
+            ],
+            color: 0x1e6f50
+          };
+          showToast('High-risk checkout rising L4 → L3 Proxy → L2 Gate → pausing at L1 Human Takeover Plane.', 'hard', { duration: 6000 });
+          focusCameraOnLayer(1);
+        } else if (type === 'poll') {
+          activeSim = {
+            type: 'poll',
+            t: 0,
+            paused: false,
+            waypoints: [
+              new THREE.Vector3(0.0, scaleY(-1.6), 0.0),
+              new THREE.Vector3(-0.7, scaleY(0.0), 0.5),
+              new THREE.Vector3(0.0, scaleY(-3.2), 0.0),
+              new THREE.Vector3(2.6, scaleY(-3.2), -0.6),
+              new THREE.Vector3(0.0, scaleY(-1.6), 0.0)
+            ],
+            color: 0x5a4e8c
+          };
+          showToast('3:00 AM poll: checking connected apps (every few hours). Draws from unified 5-hour & weekly quota pool.', 'single', { duration: 5400 });
+          focusCameraOnLayer(4);
+        }
+
+        if (simPacketMesh) {
+          simPacketMesh.material.color.setHex(activeSim.color);
+          simPacketMesh.visible = true;
+        }
+        if (simRingMesh) {
+          simRingMesh.material.color.setHex(activeSim.color);
+          simRingMesh.visible = false;
+        }
+      }
+
+      simApproveBtn.addEventListener('click', () => {
+        if (activeSim && activeSim.paused) {
+          activeSim.paused = false;
+          showToast('Approved by human. Issuing single-use merchant-locked virtual card to L5 VM.', 'hard', { duration: 3800 });
+        } else {
+          showToast('Approved. Control handed back to cloud browser VM.', 'hard', { duration: 3000 });
+        }
+      });
+
+      document.querySelectorAll('[data-sim]').forEach(btn => {
+        btn.addEventListener('click', () => triggerSimulation(btn.dataset.sim));
+      });
+
+      toggleExplodeBtn.addEventListener('click', () => {
+        isExploded = !isExploded;
+        explodeGoal = isExploded ? 1.0 : 0.0;
+        toggleExplodeBtn.textContent = isExploded ? 'Exploded View' : 'Assembled Stack';
+        toggleExplodeBtn.classList.toggle('is-active', isExploded);
+        toggleExplodeBtn.setAttribute('aria-pressed', String(isExploded));
+        fallbackStack.classList.toggle('is-assembled', !isExploded);
+      });
+
+      toggleMotionBtn.addEventListener('click', () => {
+        motionPaused = !motionPaused;
+        updateMotionButton();
+      });
+
+      resetCamBtn.addEventListener('click', () => {
+        closeLayerDrawer();
+        applyCameraPreset(chapterCamPresets[0]);
+      });
+
+      async function initThree() {
+        if (!THREE) {
+          try {
+            THREE = await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js');
+          } catch (err) {
+            activateFallback();
+            return;
+          }
+        }
+
+        const canvas = document.getElementById('diorama-canvas');
+        try {
+          renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+        } catch (err) {
+          activateFallback();
+          return;
+        }
+
+        webglReady = true;
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.04;
+
+        scene = new THREE.Scene();
+        camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 100);
+        applyCameraPreset(chapterCamPresets[0]);
+        Object.assign(camCurrent, camTarget);
+        Object.assign(orbitCurr, orbitGoal);
+
+        // Soft Studio Daylight Lighting
+        const hemi = new THREE.HemisphereLight(0xffffff, 0xe6e1d6, 1.38);
+        scene.add(hemi);
+
+        const keyLight = new THREE.DirectionalLight(0xfffdf8, 1.15);
+        keyLight.position.set(10, 14, 12);
+        scene.add(keyLight);
+
+        const rimLight = new THREE.DirectionalLight(0xd7e6f7, 0.52);
+        rimLight.position.set(-10, 6, -8);
+        scene.add(rimLight);
+
+        rootGroup = new THREE.Group();
+        scene.add(rootGroup);
+
+        // Studio Floor Grid & Contact Plate
+        const floorGrid = new THREE.GridHelper(16, 16, 0xcfc9bc, 0xe4dfd5);
+        floorGrid.position.y = -4.65;
+        rootGroup.add(floorGrid);
+
+        const contactPlate = new THREE.Mesh(
+          new THREE.CircleGeometry(4.4, 48),
+          new THREE.MeshBasicMaterial({ color: 0xddd9d0, transparent: true, opacity: 0.22 })
+        );
+        contactPlate.rotation.x = -Math.PI / 2;
+        contactPlate.position.y = -4.66;
+        rootGroup.add(contactPlate);
+
+        // Helper for frosted drafting slab
+        function createGlassSlab(width, depth, thickness, accentHex, opacity = 0.78) {
+          const g = new THREE.Group();
+          const geo = new THREE.BoxGeometry(width, thickness, depth);
+          const mat = new THREE.MeshPhysicalMaterial({
+            color: 0xffffff,
+            transparent: true,
+            opacity,
+            roughness: 0.24,
+            metalness: 0.04,
+            clearcoat: 0.65,
+            clearcoatRoughness: 0.18
+          });
+          const slab = new THREE.Mesh(geo, mat);
+          g.add(slab);
+
+          const edges = new THREE.EdgesGeometry(geo);
+          const line = new THREE.LineSegments(
+            edges,
+            new THREE.LineBasicMaterial({ color: accentHex, transparent: true, opacity: 0.72 })
+          );
+          g.add(line);
+
+          // Corner architectural tick pins
+          const pinGeo = new THREE.CylinderGeometry(0.045, 0.045, thickness + 0.08, 12);
+          const pinMat = new THREE.MeshStandardMaterial({ color: accentHex, roughness: 0.4 });
+          [
+            [-width / 2 + 0.18, -depth / 2 + 0.18],
+            [width / 2 - 0.18, -depth / 2 + 0.18],
+            [-width / 2 + 0.18, depth / 2 - 0.18],
+            [width / 2 - 0.18, depth / 2 - 0.18]
+          ].forEach(([px, pz]) => {
+            const p = new THREE.Mesh(pinGeo, pinMat);
+            p.position.set(px, 0, pz);
+            g.add(p);
+          });
+
+          return { group: g, mesh: slab, edgeLine: line };
+        }
+
+        // Layer 1: User & HITL Takeover Plane
+        const l1 = createGlassSlab(4.6, 3.2, 0.14, 0x1e6f50, 0.80);
+        const l1Frame = new THREE.Mesh(
+          new THREE.BoxGeometry(1.9, 0.05, 1.15),
+          new THREE.MeshStandardMaterial({ color: 0x1e6f50, transparent: true, opacity: 0.18 })
+        );
+        l1Frame.position.set(-0.6, 0.11, 0);
+        l1.group.add(l1Frame);
+
+        const l1GateRing = new THREE.Mesh(
+          new THREE.TorusGeometry(0.46, 0.055, 16, 40),
+          new THREE.MeshStandardMaterial({ color: 0x1e6f50, roughness: 0.3, metalness: 0.15 })
+        );
+        l1GateRing.rotation.x = Math.PI / 2;
+        l1GateRing.position.set(0.95, 0.18, 0);
+        l1GateRing.name = 'l1-gate-ring';
+        l1.group.add(l1GateRing);
+
+        const l1GateCore = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.18),
+          new THREE.MeshStandardMaterial({ color: 0x1e6f50, emissive: 0x1e6f50, emissiveIntensity: 0.25 })
+        );
+        l1GateCore.position.set(0.95, 0.32, 0);
+        l1.group.add(l1GateCore);
+
+        // Layer 2: Out-of-Model Safety & Approval Gate
+        const l2 = createGlassSlab(4.4, 3.0, 0.14, 0x1d4e89, 0.76);
+        const l2Ring = new THREE.Mesh(
+          new THREE.TorusGeometry(1.12, 0.095, 20, 56),
+          new THREE.MeshStandardMaterial({ color: 0x1d4e89, roughness: 0.28, metalness: 0.18 })
+        );
+        l2Ring.rotation.x = Math.PI / 2;
+        l2Ring.position.y = 0.22;
+        l2Ring.name = 'l2-ring';
+        l2.group.add(l2Ring);
+
+        for (let i = 0; i < 3; i++) {
+          const angle = (i / 3) * Math.PI * 2 + 0.4;
+          const shield = new THREE.Mesh(
+            new THREE.BoxGeometry(0.28, 0.24, 0.28),
+            new THREE.MeshStandardMaterial({ color: 0x1d4e89, transparent: true, opacity: 0.85, roughness: 0.35 })
+          );
+          shield.position.set(Math.cos(angle) * 1.12, 0.22, Math.sin(angle) * 1.12);
+          shield.rotation.y = angle;
+          l2.group.add(shield);
+        }
+
+        // Layer 3: External Credential Proxy (Managed Agents Pattern)
+        const l3 = createGlassSlab(4.2, 2.9, 0.14, 0x9a5b13, 0.78);
+        const vaultBody = new THREE.Mesh(
+          new THREE.BoxGeometry(1.1, 0.56, 0.9),
+          new THREE.MeshStandardMaterial({ color: 0x9a5b13, roughness: 0.38, metalness: 0.14 })
+        );
+        vaultBody.position.set(-0.85, 0.36, 0);
+        l3.group.add(vaultBody);
+
+        const vaultBand = new THREE.Mesh(
+          new THREE.BoxGeometry(1.16, 0.12, 0.96),
+          new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 })
+        );
+        vaultBand.position.set(-0.85, 0.36, 0);
+        l3.group.add(vaultBand);
+
+        // Placeholder token rings sent inward
+        for (let i = 0; i < 3; i++) {
+          const tok = new THREE.Mesh(
+            new THREE.TorusGeometry(0.18, 0.035, 12, 24),
+            new THREE.MeshStandardMaterial({ color: 0x1d4e89, roughness: 0.3 })
+          );
+          tok.rotation.x = Math.PI / 2;
+          tok.position.set(0.55 + i * 0.48, 0.24, 0);
+          l3.group.add(tok);
+        }
+
+        // Layer 4: Single-Assistant Runtime & Shared Memory
+        const l4 = createGlassSlab(4.4, 3.0, 0.14, 0x5a4e8c, 0.78);
+        const coreCube = new THREE.Mesh(
+          new THREE.BoxGeometry(0.92, 0.72, 0.92),
+          new THREE.MeshPhysicalMaterial({
+            color: 0x5a4e8c,
+            transparent: true,
+            opacity: 0.88,
+            roughness: 0.22,
+            clearcoat: 0.8
+          })
+        );
+        coreCube.position.y = 0.44;
+        coreCube.name = 'l4-core';
+        l4.group.add(coreCube);
+
+        const channelOrbit = new THREE.Mesh(
+          new THREE.TorusGeometry(1.25, 0.025, 10, 48),
+          new THREE.MeshBasicMaterial({ color: 0x5a4e8c, transparent: true, opacity: 0.5 })
+        );
+        channelOrbit.rotation.x = Math.PI / 2;
+        channelOrbit.position.y = 0.44;
+        l4.group.add(channelOrbit);
+
+        const satPositions = [[1.25, 0.44, 0], [-0.62, 0.44, 1.08], [-0.62, 0.44, -1.08]];
+        satPositions.forEach(([sx, sy, sz]) => {
+          const sat = new THREE.Mesh(
+            new THREE.SphereGeometry(0.14, 16, 16),
+            new THREE.MeshStandardMaterial({ color: 0x5a4e8c, emissive: 0x5a4e8c, emissiveIntensity: 0.18 })
+          );
+          sat.position.set(sx, sy, sz);
+          l4.group.add(sat);
+        });
+
+        // Layer 5: Dedicated Cloud Browser VM + Egress Gate + MCP/Checkout Nodes
+        const l5 = createGlassSlab(5.0, 3.4, 0.16, 0x1c1b18, 0.84);
+        // Fixed command blocks (open, click, type)
+        [-1.3, -0.55, 0.2].forEach((bx, i) => {
+          const cmdBlock = new THREE.Mesh(
+            new THREE.BoxGeometry(0.55, 0.18, 0.42),
+            new THREE.MeshStandardMaterial({ color: i === 0 ? 0x1d4e89 : (i === 1 ? 0x5a4e8c : 0x1e6f50), roughness: 0.35 })
+          );
+          cmdBlock.position.set(bx, 0.18, 0.55);
+          l5.group.add(cmdBlock);
+        });
+
+        // Egress gate portal
+        const egressArch = new THREE.Mesh(
+          new THREE.TorusGeometry(0.56, 0.06, 12, 24, Math.PI),
+          new THREE.MeshStandardMaterial({ color: 0x9a5b13, roughness: 0.3 })
+        );
+        egressArch.position.set(2.35, 0.12, 0);
+        egressArch.rotation.y = Math.PI / 2;
+        l5.group.add(egressArch);
+
+        // Stylized MCP connector cluster & virtual card slab outside egress
+        const mcpCluster = new THREE.Mesh(
+          new THREE.IcosahedronGeometry(0.24, 0),
+          new THREE.MeshStandardMaterial({ color: 0x1d4e89, roughness: 0.3 })
+        );
+        mcpCluster.position.set(3.25, 0.48, -0.65);
+        l5.group.add(mcpCluster);
+
+        const cardMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(0.7, 0.06, 0.44),
+          new THREE.MeshStandardMaterial({ color: 0x1e6f50, roughness: 0.3, metalness: 0.2 })
+        );
+        cardMesh.position.set(3.25, 0.25, 0.65);
+        cardMesh.rotation.z = 0.08;
+        l5.group.add(cardMesh);
+
+        // Register Slabs
+        slabGroups = [
+          { num: 1, baseY: 3.2, obj: l1 },
+          { num: 2, baseY: 1.6, obj: l2 },
+          { num: 3, baseY: 0.0, obj: l3 },
+          { num: 4, baseY: -1.6, obj: l4 },
+          { num: 5, baseY: -3.2, obj: l5 }
+        ];
+
+        slabGroups.forEach(entry => {
+          entry.obj.group.position.y = entry.baseY;
+          entry.obj.mesh.userData.layerNum = entry.num;
+          rootGroup.add(entry.obj.group);
+        });
+
+        // Corner Vertical Architectural Guide Rails
+        [[-2.0, -1.3], [2.0, -1.3], [-2.0, 1.3], [2.0, 1.3]].forEach(([gx, gz]) => {
+          const pts = [new THREE.Vector3(gx, -3.2, gz), new THREE.Vector3(gx, 3.2, gz)];
+          const geo = new THREE.BufferGeometry().setFromPoints(pts);
+          const mat = new THREE.LineDashedMaterial({ color: 0x9c9689, dashSize: 0.18, gapSize: 0.14, transparent: true, opacity: 0.45 });
+          const line = new THREE.Line(geo, mat);
+          line.computeLineDistances();
+          rootGroup.add(line);
+          guideLines.push({ line, gx, gz });
+        });
+
+        // Central Data-Packet Spline
+        const splineCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, -3.2, 0),
+          new THREE.Vector3(0.18, -1.6, 0.12),
+          new THREE.Vector3(-0.18, 0.0, -0.08),
+          new THREE.Vector3(0.12, 1.6, 0.1),
+          new THREE.Vector3(0, 3.2, 0)
+        ]);
+        const tubeGeo = new THREE.TubeGeometry(splineCurve, 48, 0.028, 8, false);
+        const tubeMat = new THREE.MeshBasicMaterial({ color: 0x1d4e89, transparent: true, opacity: 0.25 });
+        const splineTube = new THREE.Mesh(tubeGeo, tubeMat);
+        rootGroup.add(splineTube);
+
+        // Ambient Packet Spheres
+        const pktGeo = new THREE.SphereGeometry(0.085, 14, 14);
+        [
+          { color: 0x1e6f50, speed: 0.16, offset: 0.0, dir: 1 },
+          { color: 0x1d4e89, speed: 0.13, offset: 0.35, dir: -1 },
+          { color: 0x5a4e8c, speed: 0.11, offset: 0.68, dir: 1 }
+        ].forEach(cfg => {
+          const m = new THREE.Mesh(pktGeo, new THREE.MeshBasicMaterial({ color: cfg.color }));
+          rootGroup.add(m);
+          ambientPackets.push({ mesh: m, ...cfg, curve: splineCurve });
+        });
+
+        // Active Simulation Packet & Shockwave Ring
+        simPacketMesh = new THREE.Mesh(
+          new THREE.SphereGeometry(0.16, 18, 18),
+          new THREE.MeshBasicMaterial({ color: 0x9a5b13 })
+        );
+        simPacketMesh.visible = false;
+        rootGroup.add(simPacketMesh);
+
+        simRingMesh = new THREE.Mesh(
+          new THREE.RingGeometry(0.24, 0.36, 32),
+          new THREE.MeshBasicMaterial({ color: 0x9a5b13, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+        );
+        simRingMesh.rotation.x = -Math.PI / 2;
+        simRingMesh.visible = false;
+        rootGroup.add(simRingMesh);
+
+        // Pointer Interactions (Orbit + Parallax + Click Raycast)
+        const raycaster = new THREE.Raycaster();
+        const pointer = new THREE.Vector2();
+
+        canvas.addEventListener('pointerdown', (e) => {
+          isDragging = true;
+          pointerDownPos = { x: e.clientX, y: e.clientY };
+          dragStart = { x: e.clientX, y: e.clientY, yaw: orbitGoal.yaw, pitch: orbitGoal.pitch };
+        });
+
+        window.addEventListener('pointermove', (e) => {
+          parallax.x = ((e.clientX / window.innerWidth) - 0.5) * 0.12;
+          parallax.y = ((e.clientY / window.innerHeight) - 0.5) * 0.08;
+
+          if (isDragging) {
+            const dx = e.clientX - dragStart.x;
+            const dy = e.clientY - dragStart.y;
+            orbitGoal.yaw = dragStart.yaw - dx * 0.0055;
+            orbitGoal.pitch = Math.max(0.08, Math.min(1.05, dragStart.pitch + dy * 0.0045));
+            return;
+          }
+
+          // Hover raycast
+          const rect = canvas.getBoundingClientRect();
+          pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+          raycaster.setFromCamera(pointer, camera);
+          const hits = raycaster.intersectObjects(slabGroups.map(s => s.obj.mesh), false);
+          hoveredSlab = hits.length ? hits[0].object.userData.layerNum : null;
+          canvas.style.cursor = hoveredSlab ? 'pointer' : 'grab';
+        });
+
+        window.addEventListener('pointerup', (e) => {
+          if (!isDragging) return;
+          isDragging = false;
+          const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+          if (dist < 6) {
+            const rect = canvas.getBoundingClientRect();
+            pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+            pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+            raycaster.setFromCamera(pointer, camera);
+            const hits = raycaster.intersectObjects(slabGroups.map(s => s.obj.mesh), false);
+            if (hits.length) {
+              openLayerDrawer(hits[0].object.userData.layerNum);
+            }
+          }
+        });
+
+        window.addEventListener('resize', () => {
+          if (!webglReady) return;
+          camera.aspect = window.innerWidth / window.innerHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(window.innerWidth, window.innerHeight);
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          if (!activeLayer) {
+            applyCameraPreset(chapterCamPresets[currentChapter] || chapterCamPresets[0]);
+          }
+        });
+
+        // Render Loop
+        const clock = new THREE.Clock();
+        const projVec = new THREE.Vector3();
+
+        function animate() {
+          requestAnimationFrame(animate);
+          const dt = Math.min(clock.getDelta(), 0.05);
+          const elapsed = clock.elapsedTime;
+
+          // Smooth Exploded vs. Assembled interpolation
+          explodeFactor += (explodeGoal - explodeFactor) * Math.min(1, dt * 6);
+          const sepScale = 0.24 + 0.76 * explodeFactor;
+
+          slabGroups.forEach((s, idx) => {
+            const floatOffset = motionPaused ? 0 : Math.sin(elapsed * 0.9 + idx * 0.85) * 0.045;
+            s.obj.group.position.y = s.baseY * sepScale + floatOffset;
+            const targetOp = (activeLayer === s.num || hoveredSlab === s.num) ? 0.96 : 0.78;
+            s.obj.mesh.material.opacity += (targetOp - s.obj.mesh.material.opacity) * Math.min(1, dt * 10);
+          });
+
+          // Gentle internal motion
+          if (!motionPaused) {
+            const l4Core = rootGroup.getObjectByName('l4-core');
+            if (l4Core) l4Core.rotation.y += dt * 0.28;
+            const l2Ring = rootGroup.getObjectByName('l2-ring');
+            if (l2Ring) l2Ring.rotation.z -= dt * 0.14;
+            const l1Gate = rootGroup.getObjectByName('l1-gate-ring');
+            if (l1Gate) l1Gate.rotation.z += dt * 0.22;
+          }
+
+          // Update corner guide rails
+          guideLines.forEach(gl => {
+            gl.line.scale.y = sepScale;
+          });
+          splineTube.scale.y = sepScale;
+
+          // Ambient packets
+          ambientPackets.forEach(p => {
+            if (!motionPaused) {
+              p.offset = (p.offset + dt * p.speed * p.dir + 1) % 1;
+            }
+            const pt = p.curve.getPointAt(p.offset);
+            p.mesh.position.set(pt.x, pt.y * sepScale, pt.z);
+          });
+
+          // Active user-triggered simulation packet
+          if (activeSim && simPacketMesh) {
+            if (!activeSim.paused) {
+              activeSim.t += dt * 0.34;
+            }
+            const simCurve = new THREE.CatmullRomCurve3(activeSim.waypoints);
+            const clampedT = Math.min(activeSim.t, 1);
+            const pos = simCurve.getPointAt(clampedT);
+            simPacketMesh.position.copy(pos);
+
+            if (activeSim.type === 'injection' && activeSim.t >= activeSim.bounceAt && !activeSim.ringTriggered) {
+              activeSim.ringTriggered = true;
+              simRingMesh.position.set(0, 1.6 * sepScale + 0.16, 0);
+              simRingMesh.scale.set(1, 1, 1);
+              simRingMesh.material.opacity = 0.9;
+              simRingMesh.visible = true;
+            }
+            if (simRingMesh.visible) {
+              simRingMesh.scale.x += dt * 2.8;
+              simRingMesh.scale.y += dt * 2.8;
+              simRingMesh.material.opacity = Math.max(0, simRingMesh.material.opacity - dt * 1.1);
+              if (simRingMesh.material.opacity <= 0.01) simRingMesh.visible = false;
+            }
+
+            if (activeSim.type === 'checkout' && !activeSim.paused && !activeSim.approvedOnce && activeSim.t >= activeSim.freezeAt) {
+              activeSim.paused = true;
+              activeSim.approvedOnce = true;
+              showToast('Paused at Layer 1: Explicit approval required (action, destination, content). Single-use virtual card ready.', 'hard', { showApprove: true, sticky: true });
+            }
+
+            if (activeSim.t >= 1) {
+              simPacketMesh.visible = false;
+              activeSim = null;
+            }
+          }
+
+          // Smooth Camera Orbit + Subtle Parallax
+          const lerpRate = Math.min(1, dt * 5.2);
+          camCurrent.x += (camTarget.x - camCurrent.x) * lerpRate;
+          camCurrent.y += (camTarget.y - camCurrent.y) * lerpRate;
+          camCurrent.z += (camTarget.z - camCurrent.z) * lerpRate;
+          orbitCurr.yaw += (orbitGoal.yaw - orbitCurr.yaw) * lerpRate;
+          orbitCurr.pitch += (orbitGoal.pitch - orbitCurr.pitch) * lerpRate;
+          orbitCurr.dist += (orbitGoal.dist - orbitCurr.dist) * lerpRate;
+
+          const yaw = orbitCurr.yaw + (motionPaused ? 0 : parallax.x);
+          const pitch = orbitCurr.pitch + (motionPaused ? 0 : parallax.y);
+
+          camera.position.x = camCurrent.x + Math.sin(yaw) * Math.cos(pitch) * orbitCurr.dist;
+          camera.position.y = camCurrent.y + Math.sin(pitch) * orbitCurr.dist;
+          camera.position.z = camCurrent.z + Math.cos(yaw) * Math.cos(pitch) * orbitCurr.dist;
+          camera.lookAt(camCurrent.x, camCurrent.y, camCurrent.z);
+
+          renderer.render(scene, camera);
+
+          // Project crisp HTML layer pins to screen space
+          const w = window.innerWidth;
+          const h = window.innerHeight <= 768 ? window.innerHeight * 0.46 : window.innerHeight;
+          slabGroups.forEach((s, i) => {
+            const pin = pinEls[i];
+            if (!pin) return;
+            projVec.set(s.num === 5 ? 2.65 : 2.38, s.obj.group.position.y + 0.08, 0.2);
+            projVec.project(camera);
+            if (projVec.z > 1) {
+              pin.style.opacity = '0';
+              return;
+            }
+            const sx = (projVec.x * 0.5 + 0.5) * w;
+            const sy = (-projVec.y * 0.5 + 0.5) * h;
+            pin.style.opacity = '1';
+            pin.style.transform = `translate3d(${Math.round(sx)}px, ${Math.round(sy - 14)}px, 0)`;
+          });
+        }
+
+        animate();
+      }
+
+      function activateFallback() {
+        webglReady = false;
+        document.getElementById('stage-wrap').style.display = 'none';
+        pinsContainer.style.display = 'none';
+        fallbackStage.classList.add('is-visible');
+      }
+
+      // --- Scroll Choreography (GSAP + ScrollTrigger with IntersectionObserver Fallback) ---
+      const chapters = Array.from(document.querySelectorAll('.chapter-section[data-chapter], #hero'));
+      const progressBar = document.getElementById('scroll-progress-bar');
+
+      function updateScrollProgress() {
+        const docH = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+        const pct = Math.max(0, Math.min(1, window.scrollY / docH));
+        progressBar.style.transform = `scaleX(${pct})`;
+      }
+      window.addEventListener('scroll', updateScrollProgress, { passive: true });
+      updateScrollProgress();
+
+      function setActiveChapter(chNum) {
+        currentChapter = chNum;
+        document.querySelectorAll('.chapter-section[data-chapter]').forEach(sec => {
+          sec.classList.toggle('is-current', Number(sec.dataset.chapter) === chNum);
+        });
+        if (!activeLayer && webglReady && chapterCamPresets[chNum]) {
+          applyCameraPreset(chapterCamPresets[chNum]);
+        }
+      }
+
+      // IntersectionObserver reveals & chapter tracking (always reliable fallback)
+      const io = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+          }
+        });
+      }, { threshold: 0.12 });
+      document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+
+      const chapterIO = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting && entry.target.dataset.chapter !== undefined) {
+            setActiveChapter(Number(entry.target.dataset.chapter));
+          }
+        });
+      }, { rootMargin: '-35% 0px -45% 0px', threshold: 0 });
+      chapters.forEach(ch => chapterIO.observe(ch));
+
+      // Enhance with GSAP ScrollTrigger if CDN loaded cleanly
+      if (typeof window.gsap !== 'undefined' && typeof window.ScrollTrigger !== 'undefined') {
+        window.gsap.registerPlugin(window.ScrollTrigger);
+        chapters.forEach(ch => {
+          const chNum = Number(ch.dataset.chapter);
+          window.ScrollTrigger.create({
+            trigger: ch,
+            start: 'top 52%',
+            end: 'bottom 48%',
+            onEnter: () => setActiveChapter(chNum),
+            onEnterBack: () => setActiveChapter(chNum)
+          });
+        });
+      }
+
+      initThree();
+    })();
+  </script>
+</body>
+</html>
