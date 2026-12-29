@@ -6,6 +6,13 @@
   <title>Claude Duet: Architecture &amp; Blast-Radius Teardown (GA Dec 10, 2026)</title>
   <meta name="description" content="Single-file interactive 3D architectural teardown of Anthropic Claude Duet (GA December 10, 2026): security isolation, autonomy, unit economics, and multi-agent dynamics.">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Crect width='16' height='16' rx='3' fill='%23f8f7f4'/%3E%3Cpath d='M8 2L14 5L8 8L2 5L8 2Z' stroke='%231d4e89' stroke-width='1.4' stroke-linejoin='round'/%3E%3Cpath d='M2 8L8 11L14 8' stroke='%235a4e8c' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M2 11L8 14L14 11' stroke='%231e6f50' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
   <style>
     :root {
       --bg: #f8f7f4;
@@ -168,11 +175,11 @@
       color: #fff;
       background: var(--accent);
     }
-    .layer-pin[data-layer="1"] .layer-pin-index { background: var(--status-hard); }
+    .layer-pin[data-layer="1"] .layer-pin-index { background: var(--status-partial); }
     .layer-pin[data-layer="2"] .layer-pin-index { background: var(--status-ood); }
-    .layer-pin[data-layer="3"] .layer-pin-index { background: var(--status-partial); }
+    .layer-pin[data-layer="3"] .layer-pin-index { background: #b63a2a; }
     .layer-pin[data-layer="4"] .layer-pin-index { background: var(--status-single); }
-    .layer-pin[data-layer="5"] .layer-pin-index { background: var(--text); }
+    .layer-pin[data-layer="5"] .layer-pin-index { background: var(--status-hard); }
 
     /* WebGL Fallback Diorama */
     #fallback-stage {
@@ -1066,11 +1073,11 @@
       color: #fff;
       flex-shrink: 0;
     }
-    .diagram-node[data-layer="1"] .node-badge { background: var(--status-hard); }
+    .diagram-node[data-layer="1"] .node-badge { background: var(--status-partial); }
     .diagram-node[data-layer="2"] .node-badge { background: var(--status-ood); }
-    .diagram-node[data-layer="3"] .node-badge { background: var(--status-partial); }
+    .diagram-node[data-layer="3"] .node-badge { background: #b63a2a; }
     .diagram-node[data-layer="4"] .node-badge { background: var(--status-single); }
-    .diagram-node[data-layer="5"] .node-badge { background: var(--text); }
+    .diagram-node[data-layer="5"] .node-badge { background: var(--status-hard); }
     .node-title {
       font-size: 0.85rem;
       font-weight: 650;
@@ -1391,10 +1398,20 @@
         left: 10px;
         right: 10px;
         bottom: 10px;
+        max-width: calc(100vw - 20px);
         align-items: stretch;
       }
       .dock-bar {
         justify-content: center;
+        padding: 5px;
+        gap: 4px;
+      }
+      .dock-btn {
+        font-size: 0.68rem;
+        padding: 5px 8px;
+        white-space: normal;
+        text-align: center;
+        flex: 0 1 auto;
       }
       .dock-divider {
         display: none;
@@ -1436,50 +1453,50 @@
   </div>
 
   <!-- Interactive Projected 3D Pins -->
-  <div id="layer-pins" aria-label="3D Architecture Layer Selectors">
-    <button type="button" class="layer-pin" data-layer="1" aria-label="Inspect Layer 1: User and Human-in-the-Loop Takeover Plane">
+  <div id="layer-pins" aria-label="3D Architecture Station Selectors">
+    <button type="button" class="layer-pin" data-layer="1" aria-label="Inspect L1 Credential Proxy: Bank Vault Keybox">
       <span class="layer-pin-index">L1</span>
-      <span class="layer-pin-label">HITL Takeover Plane</span>
+      <span class="layer-pin-label">Keys Never Leave</span>
     </button>
-    <button type="button" class="layer-pin" data-layer="2" aria-label="Inspect Layer 2: Out-of-Model Safety and Approval Gate">
+    <button type="button" class="layer-pin" data-layer="2" aria-label="Inspect L2 Dedicated Browser VM: Glass Office Pod">
       <span class="layer-pin-index">L2</span>
-      <span class="layer-pin-label">Safety &amp; Approval Gate</span>
+      <span class="layer-pin-label">Isolated Browser Pod</span>
     </button>
-    <button type="button" class="layer-pin" data-layer="3" aria-label="Inspect Layer 3: External Credential Proxy">
+    <button type="button" class="layer-pin" data-layer="3" aria-label="Inspect L3 Approval Gate: Turnpike Barrier">
       <span class="layer-pin-index">L3</span>
-      <span class="layer-pin-label">Credential Proxy</span>
+      <span class="layer-pin-label">Manual Approval Barrier</span>
     </button>
-    <button type="button" class="layer-pin" data-layer="4" aria-label="Inspect Layer 4: Single-Assistant Runtime and Shared Memory">
+    <button type="button" class="layer-pin" data-layer="4" aria-label="Inspect L4 Prompt-Injection Defense: Mailroom X-Ray Scanner">
       <span class="layer-pin-index">L4</span>
-      <span class="layer-pin-label">Single-Agent Runtime</span>
+      <span class="layer-pin-label">Mail Scanner Filter</span>
     </button>
-    <button type="button" class="layer-pin" data-layer="5" aria-label="Inspect Layer 5: Dedicated Cloud Browser VM">
+    <button type="button" class="layer-pin" data-layer="5" aria-label="Inspect L5 Live Human Takeover: Control Console and Desk Lamp">
       <span class="layer-pin-index">L5</span>
-      <span class="layer-pin-label">Cloud Browser VM</span>
+      <span class="layer-pin-label">Human Override Switch</span>
     </button>
   </div>
 
   <!-- Graceful CSS Fallback if WebGL or Three.js is unavailable -->
-  <div id="fallback-stage" aria-label="Interactive isometric layer stack fallback">
+  <div id="fallback-stage" aria-label="Interactive cutaway station fallback">
     <div class="fallback-stack" id="fallback-stack">
       <button type="button" class="fallback-slab" data-layer="1">
-        <span><strong>User &amp; HITL Takeover Plane</strong></span>
+        <span><strong>Credential Proxy · Bank Vault Keybox</strong></span>
         <span class="slab-tag">L1</span>
       </button>
       <button type="button" class="fallback-slab" data-layer="2">
-        <span><strong>Out-of-Model Safety Gate</strong></span>
+        <span><strong>Browser VM · Glass Office Pod</strong></span>
         <span class="slab-tag">L2</span>
       </button>
       <button type="button" class="fallback-slab" data-layer="3">
-        <span><strong>External Credential Proxy</strong></span>
+        <span><strong>Approval Gate · Turnpike Barrier</strong></span>
         <span class="slab-tag">L3</span>
       </button>
       <button type="button" class="fallback-slab" data-layer="4">
-        <span><strong>Single-Assistant &amp; Memory</strong></span>
+        <span><strong>Injection Filter · Mailroom Scanner</strong></span>
         <span class="slab-tag">L4</span>
       </button>
       <button type="button" class="fallback-slab" data-layer="5">
-        <span><strong>Dedicated Cloud Browser VM</strong></span>
+        <span><strong>Human Takeover · Control Console</strong></span>
         <span class="slab-tag">L5</span>
       </button>
     </div>
@@ -1511,7 +1528,7 @@
     <div class="scroll-progress-bar" id="scroll-progress-bar"></div>
   </div>
 
-  <div class="orbit-hint" aria-hidden="true">Drag to orbit · Click any slab to inspect</div>
+  <div class="orbit-hint" aria-hidden="true">Drag to orbit · Click any station to inspect</div>
 
   <!-- Floating 3D Control & Simulator Dock -->
   <div class="control-dock" aria-label="3D simulation controls">
@@ -1570,7 +1587,7 @@
 
           <div class="hero-actions">
             <a href="#chapter-1" class="btn-primary">Start Teardown</a>
-            <button type="button" class="btn-secondary" id="open-first-layer-btn">Inspect 3D Stack</button>
+            <button type="button" class="btn-secondary" id="open-first-layer-btn">Inspect 3D Diorama</button>
           </div>
         </div>
       </section>
@@ -1596,7 +1613,7 @@
           <div class="chapter-header">
             <div class="chapter-kicker">
               <span class="chapter-num">Chapter 01 · Layers 1, 2, 3 &amp; 5</span>
-              <button type="button" class="chapter-layer-btn" data-focus-layer="3">Focus L3 Proxy</button>
+              <button type="button" class="chapter-layer-btn" data-focus-layer="1">Focus L1 Vault</button>
             </div>
             <h2 id="ch1-heading">Security, Isolation &amp; Blast Radius</h2>
             <p class="chapter-desc">How Claude Duet separates credentials, browser execution, egress traffic, and human takeover from the task-executing model.</p>
@@ -1664,7 +1681,7 @@
           <div class="chapter-header">
             <div class="chapter-kicker">
               <span class="chapter-num">Chapter 02 · Layers 2 &amp; 4</span>
-              <button type="button" class="chapter-layer-btn" data-focus-layer="2">Focus L2 Gate</button>
+              <button type="button" class="chapter-layer-btn" data-focus-layer="4">Focus L4 Scanner</button>
             </div>
             <h2 id="ch2-heading">Autonomy, Memory &amp; Failure Modes</h2>
             <p class="chapter-desc">Guardrails against runaway background polling, silent memory drift, unauthorized commits, and indirect prompt injection.</p>
@@ -1732,7 +1749,7 @@
           <div class="chapter-header">
             <div class="chapter-kicker">
               <span class="chapter-num">Chapter 03 · Layer 5 Egress &amp; Checkout</span>
-              <button type="button" class="chapter-layer-btn" data-focus-layer="5">Focus L5 VM</button>
+              <button type="button" class="chapter-layer-btn" data-focus-layer="3">Focus L3 Barrier</button>
             </div>
             <h2 id="ch3-heading">Platform Friction &amp; Unit Economics</h2>
             <p class="chapter-desc">Connector ecosystem, merchant blocking, virtual card liability, pricing tiers, and context lock-in.</p>
@@ -1829,7 +1846,7 @@
           <div class="chapter-header">
             <div class="chapter-kicker">
               <span class="chapter-num">Chapter 04 · Layers 3 &amp; 4 Identity</span>
-              <button type="button" class="chapter-layer-btn" data-focus-layer="4">Focus L4 Runtime</button>
+              <button type="button" class="chapter-layer-btn" data-focus-layer="2">Focus L2 Pod</button>
             </div>
             <h2 id="ch4-heading">Multi-Agent &amp; Team Dynamics</h2>
             <p class="chapter-desc">Single-assistant topic channels, human approval latency, and individual OAuth scoping under org policies.</p>
@@ -1881,34 +1898,34 @@
             <p class="chapter-desc">Select any boundary below to fly the 3D camera directly to that slab and open its detailed teardown drawer.</p>
           </div>
           <div class="diagram-flow">
-            <button type="button" class="diagram-node" data-layer="1">
+            <button type="button" class="diagram-node" data-layer="5">
               <span class="diagram-node-left">
-                <span class="node-badge">L1</span>
+                <span class="node-badge">L5</span>
                 <span>
-                  <span class="node-title">User &amp; Human-in-the-Loop Takeover Plane</span>
+                  <span class="node-title">Live Human Takeover · Control Console &amp; Desk Lamp</span>
                   <span class="node-sub">Live browser view · CAPTCHA/MFA/checkout handoff (Dec 10 GA)</span>
                 </span>
               </span>
               <span aria-hidden="true">→</span>
             </button>
             <div class="diagram-connector" aria-hidden="true">↕ pause / explicit approval (action, destination, content)</div>
-            <button type="button" class="diagram-node" data-layer="2">
+            <button type="button" class="diagram-node" data-layer="3">
               <span class="diagram-node-left">
-                <span class="node-badge">L2</span>
+                <span class="node-badge">L3</span>
                 <span>
-                  <span class="node-title">Out-of-Model Safety &amp; Approval Gate</span>
+                  <span class="node-title">Approval Gate &amp; Hard Blocks · Turnpike Barrier</span>
                   <span class="node-sub">Auto-mode classifier · hard blocks (securities, bank, card/ID)</span>
                 </span>
               </span>
               <span aria-hidden="true">→</span>
             </button>
             <div class="diagram-connector" aria-hidden="true">↕ intent check · deterministic commit gate</div>
-            <button type="button" class="diagram-node" data-layer="3">
+            <button type="button" class="diagram-node" data-layer="1">
               <span class="diagram-node-left">
-                <span class="node-badge">L3</span>
+                <span class="node-badge">L1</span>
                 <span>
-                  <span class="node-title">External Credential Proxy (Managed Agents)</span>
-                  <span class="node-sub">Out-of-band OAuth/API secrets · placeholder tokens only inward</span>
+                  <span class="node-title">Credential Proxy · Bank Vault Keybox</span>
+                  <span class="node-sub">Out-of-band OAuth/API secrets · single-use pass tokens only</span>
                 </span>
               </span>
               <span aria-hidden="true">→</span>
@@ -1918,18 +1935,18 @@
               <span class="diagram-node-left">
                 <span class="node-badge">L4</span>
                 <span>
-                  <span class="node-title">Single-Assistant Runtime &amp; Shared Memory</span>
-                  <span class="node-sub">One assistant + topic channels · no Git diff/rollback log</span>
+                  <span class="node-title">Prompt-Injection Defense · Mailroom X-Ray Scanner</span>
+                  <span class="node-sub">Suspicious payloads diverted · single-assistant shared memory</span>
                 </span>
               </span>
               <span aria-hidden="true">→</span>
             </button>
             <div class="diagram-connector" aria-hidden="true">↕ fixed commands only: open, click, type</div>
-            <button type="button" class="diagram-node" data-layer="5">
+            <button type="button" class="diagram-node" data-layer="2">
               <span class="diagram-node-left">
-                <span class="node-badge">L5</span>
+                <span class="node-badge">L2</span>
                 <span>
-                  <span class="node-title">Dedicated Cloud Browser VM &amp; Egress Gate</span>
+                  <span class="node-title">Dedicated Browser VM · Glass Office Pod</span>
                   <span class="node-sub">No raw cookie access · 15,000+ MCPs · Stripe Link / Shop Pay</span>
                 </span>
               </span>
@@ -2035,48 +2052,12 @@
       const LAYERS = {
         1: {
           num: 1,
-          label: 'Layer 1 · Human Boundary',
-          title: 'User & Human-in-the-Loop Takeover Plane',
-          posture: 'Hard-Blocked',
-          y: 3.2,
-          color: '#1e6f50',
-          summary: 'As of December 10, 2026 GA, Claude Duet supports live browser viewing and human-in-the-loop takeover (unavailable in the initial October preview). Users watch in real time, clear friction walls, and hand control back.',
-          controls: [
-            'Live browser viewing during remote execution.',
-            'Pause micro-VM before sending messages, making payments, signing documents, or deleting data.',
-            'Approval dialog displays action, destination, and content before commit.',
-            'Interactive takeover for CAPTCHA, MFA, and checkout walls.'
-          ],
-          risks: [
-            'Human-induced latency during async approval pauses can cause stale CRM/ticket state before sign-off.',
-            'No platform-backed chargeback guarantee or transaction insurance advertised.'
-          ]
-        },
-        2: {
-          num: 2,
-          label: 'Layer 2 · Out-of-Model Control',
-          title: 'Out-of-Model Safety & Approval Gate',
-          posture: 'Out-of-Model',
-          y: 1.6,
-          color: '#1d4e89',
-          summary: 'Approval gates and the auto-mode classifier operate outside the task-executing model. Reads and drafts run autonomously; high-risk commits are intercepted deterministically.',
-          controls: [
-            'Three-layer defense: model safety training, prompt-injection defenses, and out-of-model auto-mode classifier.',
-            'External classifier blocks raw card numbers and government IDs.',
-            'Hard-blocked even with user approval: trading securities, moving bank funds, and accessing someone else’s account.'
-          ],
-          risks: [
-            'Auto-mode classifier can miss edge cases or over-flag benign text, so it must sit beside deterministic approval gates.'
-          ]
-        },
-        3: {
-          num: 3,
-          label: 'Layer 3 · Credential Isolation',
+          label: 'L1 · Credential Proxy · Bank Vault Keybox',
           title: 'External Credential Proxy (Managed Agents)',
           posture: 'Out-of-Model',
-          y: 0.0,
+          y: 3.1,
           color: '#9a5b13',
-          summary: 'Follows the Claude Managed Agents credential isolation pattern so passwords, cookies, and sign-in tokens never enter model context.',
+          summary: 'Like a bank safe-deposit keybox, raw passwords, cookies, and OAuth secrets stay locked inside the vault. Only a single-use placeholder pass token slides out toward the model.',
           controls: [
             'Passwords enter through an in-app phishing-guarded form encrypted with a single-use key held only on the cloud browser VM.',
             'API and token calls use placeholder tokens; real secrets are injected out-of-band by the external proxy.',
@@ -2087,15 +2068,53 @@
             'Least-privilege OAuth scoping on MCP connectors must be audited per org.'
           ]
         },
+        2: {
+          num: 2,
+          label: 'L2 · Dedicated Browser VM · Glass Office Pod',
+          title: 'Dedicated Cloud Browser VM & Egress Gate',
+          posture: 'Partial/Opaque',
+          y: 1.55,
+          color: '#1d4e89',
+          summary: 'Like a soundproof glass office pod, the cloud browser runs isolated from the agent process. Fixed commands operate the workspace while raw cookies stay sealed inside the booth.',
+          controls: [
+            'Agent interacts via fixed commands only (open, click, type) and cannot read raw browser cookies.',
+            'Prioritizes 15,000+ official API/MCP connectors in Claude Marketplace before falling back to browser automation.',
+            'Distinct User-Agent and published Anthropic IP ranges.',
+            'Checkout uses one-time merchant-locked virtual cards via Stripe Link or Shopify Shop Pay (US).'
+          ],
+          risks: [
+            'Granular L7 packet-inspection specs (bodiless GET/HEAD/OPTIONS, DNS tunneling, unapproved query params) are not published.',
+            'Several major websites chose to block Duet via its published User-Agent and IP ranges.',
+            'Team orgs that disabled network egress are excluded from Dec 17, 2026 auto-enablement.'
+          ]
+        },
+        3: {
+          num: 3,
+          label: 'L3 · Approval Gate · Turnpike Barrier',
+          title: 'Out-of-Model Safety & Approval Gate',
+          posture: 'Out-of-Model',
+          y: 0.0,
+          color: '#b63a2a',
+          summary: 'Like a mechanical railway crossing barrier, approval gates sit outside the task-executing model. Reads and drafts glide through; sensitive commits lower the arm for explicit review.',
+          controls: [
+            'Three-layer defense: model safety training, prompt-injection defenses, and out-of-model auto-mode classifier.',
+            'External classifier blocks raw card numbers and government IDs.',
+            'Hard-blocked even with user approval: trading securities, moving bank funds, and accessing someone else’s account.'
+          ],
+          risks: [
+            'Auto-mode classifier can miss edge cases or over-flag benign text, so it must sit beside deterministic approval gates.'
+          ]
+        },
         4: {
           num: 4,
-          label: 'Layer 4 · Runtime & Memory',
-          title: 'Single-Assistant Runtime & Shared Memory',
+          label: 'L4 · Prompt-Injection Defense · Mailroom X-Ray Scanner',
+          title: 'Prompt-Injection Filter & Shared-Memory Runtime',
           posture: 'Single-Agent',
-          y: -1.6,
+          y: -1.55,
           color: '#5a4e8c',
-          summary: 'Structured as one assistant with branching topic channels sharing a single memory rather than parallel independent bots. Prevents cross-bot filesystem race conditions by design.',
+          summary: 'Like a mailroom X-ray conveyor scanner, incoming web and email payloads are screened before reaching the single-assistant runtime. Suspicious envelopes divert into quarantine.',
           controls: [
+            'Single assistant with branching topic channels sharing one memory — prevents cross-bot filesystem race conditions.',
             'Inherits existing Claude account memory, skills, and connected apps; cites inputs (email, file, spreadsheet).',
             'Polls connected accounts only every few hours instead of continuous event-driven polling.',
             'Unified 5-hour and weekly quota pool shared with Claude Chat and Claude Code.'
@@ -2108,21 +2127,21 @@
         },
         5: {
           num: 5,
-          label: 'Layer 5 · Sandbox & Egress',
-          title: 'Dedicated Cloud Browser VM & Egress Gate',
-          posture: 'Partial/Opaque',
-          y: -3.2,
-          color: '#1c1b18',
-          summary: 'Dedicated cloud browser VM runs separately from the agent process. Prioritizes 15,000+ official API/MCP connectors in Claude Marketplace before falling back to browser automation.',
+          label: 'L5 · Live Human Takeover · Control Console & Desk Lamp',
+          title: 'User & Human-in-the-Loop Takeover Plane',
+          posture: 'Hard-Blocked',
+          y: -3.1,
+          color: '#1e6f50',
+          summary: 'Like an operator handoff switch with a warm desk lamp, Claude Duet (GA Dec 10, 2026) supports live browser viewing and human takeover to clear friction walls and approve commits.',
           controls: [
-            'Agent interacts via fixed commands only (open, click, type) and cannot read raw browser cookies.',
-            'Distinct User-Agent and published Anthropic IP ranges.',
-            'Checkout uses one-time merchant-locked virtual cards via Stripe Link or Shopify Shop Pay (US).'
+            'Live browser viewing during remote execution.',
+            'Pause micro-VM before sending messages, making payments, signing documents, or deleting data.',
+            'Approval dialog displays action, destination, and content before commit.',
+            'Interactive takeover for CAPTCHA, MFA, and checkout walls.'
           ],
           risks: [
-            'Granular L7 packet-inspection specs (bodiless GET/HEAD/OPTIONS, DNS tunneling, unapproved query params) are not published.',
-            'Several major websites chose to block Duet via its published User-Agent and IP ranges.',
-            'Team orgs that disabled network egress are excluded from Dec 17, 2026 auto-enablement.'
+            'Human-induced latency during async approval pauses can cause stale CRM/ticket state before sign-off.',
+            'No platform-backed chargeback guarantee or transaction insurance advertised.'
           ]
         }
       };
@@ -2365,38 +2384,100 @@
       });
       loadChecks();
 
-      // --- 3D Diorama Engine (Three.js + Graceful Fallback) ---
+      // --- 3D Cutaway Architectural Diorama Engine (Three.js + Graceful Fallback) ---
       let webglReady = false;
       let scene, camera, renderer, rootGroup;
-      let slabGroups = [];
-      let guideLines = [];
-      let ambientPackets = [];
-      let simPacketMesh = null;
-      let simRingMesh = null;
-      let activeSim = null; // { type, t, pausedAtGate, curve, color }
-      let hoveredSlab = null;
+      let stationEntries = [];
+      let guideRails = [];
+      let hoveredStation = null;
+
+      // Interactive physical animation states
+      const mech = {
+        vaultDoorAngle: 0.42,
+        vaultDoorGoal: 0.42,
+        tokenSlide: 0.0,
+        tokenBoost: 0.0,
+        barrierAngle: 0.20,      // 0.20 rad (~11.5 deg) = OPEN/UP, 0.02 rad = DOWN/BLOCKED
+        barrierGoal: 0.20,
+        barrierBlocked: false,
+        pulseTime: 0.0,
+        takeoverActive: false,
+        leverAngle: -0.45,       // -0.45 = agent mode (back), +0.62 = human override (forward)
+        leverGoal: -0.45,
+        lampGlow: 0.12,
+        lampGoal: 0.12,
+        conveyorOffset: 0.0,
+        screenBlinkT: 0.0,
+        screenProgress: 0.25,
+        injectionSurge: 0.0,
+        pollActiveT: 0.0,
+        simState: null           // { type, timer }
+      };
+
+      // Refs to animated sub-meshes
+      let vaultDoorHinge = null;
+      let passTokenGroup = null;
+      let passTokenGlowMat = null;
+      let podScreenCtx = null;
+      let podScreenTex = null;
+      let barrierArmHinge = null;
+      let barrierGreenMat = null;
+      let barrierRedMat = null;
+      let barrierPulseRing = null;
+      let conveyorTex = null;
+      let scannerLampMat = null;
+      let scannerScanBar = null;
+      let diverterArm = null;
+      let diverterGoal = 0.0;
+      let envelopes = [];
+      let takeoverLeverHinge = null;
+      let takeoverWheel = null;
+      let deskLampLight = null;
+      let deskLampBulbMat = null;
+      let deskPoolMat = null;
+      let consoleStatusMat = null;
+      let hitMeshes = [];
 
       // Camera state (smoothly lerped)
-      const camTarget = { x: -2.2, y: 0.15, z: 0 };
-      const camCurrent = { x: -2.2, y: 0.15, z: 0 };
-      const orbitGoal = { yaw: -0.58, pitch: 0.36, dist: 15.2 };
-      const orbitCurr = { yaw: -0.58, pitch: 0.36, dist: 15.2 };
+      const camTarget = { x: -2.25, y: 0.05, z: 0 };
+      const camCurrent = { x: -2.25, y: 0.05, z: 0 };
+      const orbitGoal = { yaw: -0.56, pitch: 0.36, dist: 15.8 };
+      const orbitCurr = { yaw: -0.56, pitch: 0.36, dist: 15.8 };
       const parallax = { x: 0, y: 0 };
       let isDragging = false;
+      let touchAxisDecided = false;
+      let touchIsHorizontal = false;
       let dragStart = { x: 0, y: 0, yaw: 0, pitch: 0 };
       let explodeFactor = 1.0;
       let explodeGoal = 1.0;
       let pointerDownPos = { x: 0, y: 0 };
 
+      // Establishing 3/4 overview & per-chapter station focus presets
       const chapterCamPresets = {
-        0: { x: -2.2, y: 0.15, z: 0, yaw: -0.58, pitch: 0.36, dist: 15.2 },
-        1: { x: -1.8, y: 0.4,  z: 0, yaw: -0.42, pitch: 0.32, dist: 13.8 },
-        2: { x: -1.9, y: 0.25, z: 0, yaw: -0.78, pitch: 0.38, dist: 13.4 },
-        3: { x: -1.6, y: -2.1, z: 0, yaw: -0.48, pitch: 0.28, dist: 12.6 },
-        4: { x: -1.8, y: -0.9, z: 0, yaw: -0.82, pitch: 0.34, dist: 12.8 }
+        0: { x: -2.25, y: 0.25, z: 0, yaw: -0.56, pitch: 0.34, dist: 17.4 }, // Establishing overview
+        1: { x: -1.55, y: 2.35, z: 0, yaw: -0.44, pitch: 0.28, dist: 9.8  }, // L1 Vault Keybox & L2 Pod
+        2: { x: -1.55, y: -1.35, z: 0, yaw: -0.58, pitch: 0.34, dist: 9.6 }, // L4 Mailroom X-Ray Scanner
+        3: { x: -1.55, y: 0.15, z: 0, yaw: -0.36, pitch: 0.28, dist: 9.8  }, // L3 Turnpike Barrier
+        4: { x: -1.55, y: -2.65, z: 0, yaw: -0.52, pitch: 0.32, dist: 9.6 }  // L5 Human Override Console
+      };
+
+      const stationFocusOffsets = {
+        1: { yaw: -0.42, pitch: 0.24, dist: 7.4 },
+        2: { yaw: -0.48, pitch: 0.24, dist: 7.8 },
+        3: { yaw: -0.32, pitch: 0.25, dist: 8.0 },
+        4: { yaw: -0.54, pitch: 0.30, dist: 8.2 },
+        5: { yaw: -0.48, pitch: 0.28, dist: 7.6 }
       };
 
       let currentChapter = 0;
+
+      function getCSSColorHex(varName, fallbackHex) {
+        try {
+          const val = getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
+          if (val && /^#[0-9a-fA-F]{6}$/.test(val)) return parseInt(val.slice(1), 16);
+        } catch (err) { /* ignore */ }
+        return fallbackHex;
+      }
 
       function applyCameraPreset(preset) {
         const isMobile = window.innerWidth <= 768;
@@ -2405,110 +2486,103 @@
         camTarget.z = preset.z;
         orbitGoal.yaw = preset.yaw;
         orbitGoal.pitch = preset.pitch;
-        orbitGoal.dist = isMobile ? preset.dist * 1.18 : preset.dist;
+        orbitGoal.dist = isMobile ? preset.dist * 1.38 : preset.dist;
       }
 
       function focusCameraOnLayer(layerNum) {
         const data = LAYERS[layerNum];
         if (!data || !webglReady) return;
         const isMobile = window.innerWidth <= 768;
-        camTarget.x = isMobile ? 0 : -1.0;
-        camTarget.y = data.y * (explodeGoal * 0.65 + 0.35);
+        const off = stationFocusOffsets[layerNum] || { yaw: -0.45, pitch: 0.28, dist: 8.2 };
+        camTarget.x = isMobile ? 0 : -1.05;
+        camTarget.y = data.y * (0.28 + 0.72 * explodeGoal) + 0.28;
         camTarget.z = 0;
-        orbitGoal.dist = isMobile ? 12.5 : 10.6;
-        orbitGoal.pitch = 0.30;
+        orbitGoal.yaw = off.yaw;
+        orbitGoal.pitch = off.pitch;
+        orbitGoal.dist = isMobile ? off.dist * 1.24 : off.dist;
+
+        // Subtle contextual mechanical reaction on inspect
+        if (layerNum === 1) {
+          mech.vaultDoorGoal = 0.88;
+          mech.tokenBoost = 1.0;
+        } else if (layerNum === 5) {
+          mech.takeoverActive = true;
+          mech.leverGoal = 0.62;
+          mech.lampGoal = 1.0;
+        }
       }
 
       function resetCameraFocus() {
+        mech.vaultDoorGoal = 0.42;
         applyCameraPreset(chapterCamPresets[currentChapter] || chapterCamPresets[0]);
+      }
+
+      function setBarrierBlocked(blocked) {
+        mech.barrierBlocked = blocked;
+        mech.barrierGoal = blocked ? 0.02 : 0.20;
+      }
+
+      function setTakeover(active) {
+        mech.takeoverActive = active;
+        mech.leverGoal = active ? 0.62 : -0.45;
+        mech.lampGoal = active ? 1.0 : 0.14;
       }
 
       function triggerSimulation(type) {
         if (!webglReady) {
           if (type === 'injection') {
-            showToast('Indirect prompt injection intercepted & bounced by Layer 2 Out-of-Model Classifier.', 'partial');
+            showToast('Suspicious red envelope diverted into L4 Mailroom Quarantine Bin; L3 barrier pulsed amber.', 'partial');
           } else if (type === 'checkout') {
-            showToast('Checkout action paused at Layer 1 pending explicit human approval (Stripe Link / Shop Pay single-use card).', 'hard', { showApprove: true, sticky: true });
+            showToast('L3 Turnpike Barrier lowered & L5 Desk Lamp illuminated pending human approval.', 'hard', { showApprove: true, sticky: true });
           } else {
-            showToast('Scheduled multi-hour poll traversed L4 → L3 Proxy → L5 VM using the unified 5-hour quota pool.', 'single');
+            showToast('Scheduled multi-hour poll traversed L1 Keybox → L2 Browser Pod using the unified 5-hour quota pool.', 'single');
           }
           return;
         }
 
-        const scaleY = (y) => y * (0.34 + 0.66 * explodeFactor);
-
         if (type === 'injection') {
-          activeSim = {
-            type: 'injection',
-            t: 0,
-            paused: false,
-            ringTriggered: false,
-            waypoints: [
-              new THREE.Vector3(2.9, scaleY(-3.2), 1.0),
-              new THREE.Vector3(0.4, scaleY(-3.2), 0.2),
-              new THREE.Vector3(0.0, scaleY(-1.6), 0.0),
-              new THREE.Vector3(0.0, scaleY(0.0), 0.0),
-              new THREE.Vector3(0.0, scaleY(1.45), 0.0),
-              new THREE.Vector3(-1.9, scaleY(2.2), 1.5),
-              new THREE.Vector3(-3.3, scaleY(1.6), 2.3)
-            ],
-            color: 0x9a5b13,
-            bounceAt: 0.62
-          };
-          showToast('Simulating indirect prompt injection from L5 VM → intercepted & bounced at L2 Out-of-Model Classifier.', 'partial', { duration: 5400 });
-          focusCameraOnLayer(2);
-        } else if (type === 'checkout') {
-          activeSim = {
-            type: 'checkout',
-            t: 0,
-            paused: false,
-            freezeAt: 0.78,
-            waypoints: [
-              new THREE.Vector3(0.0, scaleY(-1.6), 0.0),
-              new THREE.Vector3(0.0, scaleY(0.0), 0.0),
-              new THREE.Vector3(0.0, scaleY(1.6), 0.0),
-              new THREE.Vector3(0.0, scaleY(3.25), 0.0),
-              new THREE.Vector3(2.8, scaleY(-3.2), 0.5)
-            ],
-            color: 0x1e6f50
-          };
-          showToast('High-risk checkout rising L4 → L3 Proxy → L2 Gate → pausing at L1 Human Takeover Plane.', 'hard', { duration: 6000 });
-          focusCameraOnLayer(1);
-        } else if (type === 'poll') {
-          activeSim = {
-            type: 'poll',
-            t: 0,
-            paused: false,
-            waypoints: [
-              new THREE.Vector3(0.0, scaleY(-1.6), 0.0),
-              new THREE.Vector3(-0.7, scaleY(0.0), 0.5),
-              new THREE.Vector3(0.0, scaleY(-3.2), 0.0),
-              new THREE.Vector3(2.6, scaleY(-3.2), -0.6),
-              new THREE.Vector3(0.0, scaleY(-1.6), 0.0)
-            ],
-            color: 0x5a4e8c
-          };
-          showToast('3:00 AM poll: checking connected apps (every few hours). Draws from unified 5-hour & weekly quota pool.', 'single', { duration: 5400 });
+          mech.simState = { type: 'injection', timer: 5.0 };
+          mech.injectionSurge = 1.0;
+          setBarrierBlocked(true);
+          diverterGoal = 0.58;
+          // Launch a flagged red envelope right before the scanner entrance
+          const redEnv = envelopes.find(e => e.isBad);
+          if (redEnv) {
+            redEnv.x = -1.35;
+            redEnv.y = 0.70;
+            redEnv.z = 0;
+            redEnv.rotZ = 0;
+            redEnv.rotX = 0;
+            redEnv.diverted = false;
+            redEnv.falling = false;
+          }
+          showToast('Prompt injection detected at L4 Mailroom X-Ray Scanner → red envelope diverted into quarantine bin & L3 barrier locked.', 'partial', { duration: 5400 });
           focusCameraOnLayer(4);
-        }
-
-        if (simPacketMesh) {
-          simPacketMesh.material.color.setHex(activeSim.color);
-          simPacketMesh.visible = true;
-        }
-        if (simRingMesh) {
-          simRingMesh.material.color.setHex(activeSim.color);
-          simRingMesh.visible = false;
+        } else if (type === 'checkout') {
+          mech.simState = { type: 'checkout', timer: 999 };
+          setBarrierBlocked(true);
+          setTakeover(true);
+          mech.tokenBoost = 1.0;
+          showToast('Checkout paused: L3 Turnpike Barrier slammed down & L5 Override Lamp illuminated. Approve to lift the barrier.', 'hard', { showApprove: true, sticky: true });
+          focusCameraOnLayer(3);
+        } else if (type === 'poll') {
+          mech.simState = { type: 'poll', timer: 4.8 };
+          setBarrierBlocked(false);
+          setTakeover(false);
+          mech.vaultDoorGoal = 0.72;
+          mech.tokenBoost = 1.0;
+          mech.pollActiveT = 4.8;
+          showToast('3:00 AM poll: L1 Keybox issues single-use pass token → L2 Browser Pod runs isolated task on unified 5-hour quota.', 'single', { duration: 5200 });
+          focusCameraOnLayer(1);
         }
       }
 
       simApproveBtn.addEventListener('click', () => {
-        if (activeSim && activeSim.paused) {
-          activeSim.paused = false;
-          showToast('Approved by human. Issuing single-use merchant-locked virtual card to L5 VM.', 'hard', { duration: 3800 });
-        } else {
-          showToast('Approved. Control handed back to cloud browser VM.', 'hard', { duration: 3000 });
-        }
+        setBarrierBlocked(false);
+        setTakeover(false);
+        mech.simState = null;
+        mech.tokenBoost = 0.8;
+        showToast('Approved! L3 Turnpike Barrier lifted (green) and control returned to L2 Isolated Browser Pod.', 'hard', { duration: 4200 });
       });
 
       document.querySelectorAll('[data-sim]').forEach(btn => {
@@ -2518,7 +2592,7 @@
       toggleExplodeBtn.addEventListener('click', () => {
         isExploded = !isExploded;
         explodeGoal = isExploded ? 1.0 : 0.0;
-        toggleExplodeBtn.textContent = isExploded ? 'Exploded View' : 'Assembled Stack';
+        toggleExplodeBtn.textContent = isExploded ? 'Exploded View' : 'Assembled View';
         toggleExplodeBtn.classList.toggle('is-active', isExploded);
         toggleExplodeBtn.setAttribute('aria-pressed', String(isExploded));
         fallbackStack.classList.toggle('is-assembled', !isExploded);
@@ -2531,9 +2605,80 @@
 
       resetCamBtn.addEventListener('click', () => {
         closeLayerDrawer();
+        setBarrierBlocked(false);
+        setTakeover(false);
         applyCameraPreset(chapterCamPresets[0]);
       });
 
+      // --- Procedural Texture Helpers (zero external assets) ---
+      function makeConveyorTexture(THREE) {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 64;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#383a3e';
+        ctx.fillRect(0, 0, 256, 64);
+        ctx.fillStyle = '#4c4f55';
+        for (let x = 0; x < 256; x += 32) {
+          ctx.fillRect(x, 0, 6, 64);
+        }
+        ctx.fillStyle = '#2d2f33';
+        for (let x = 16; x < 256; x += 32) {
+          ctx.fillRect(x, 0, 2, 64);
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(2.5, 1);
+        return tex;
+      }
+
+      function makePodScreenCanvas() {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 160;
+        return { canvas: c, ctx: c.getContext('2d') };
+      }
+
+      function drawPodScreen(ctx, progress, cursorOn) {
+        ctx.fillStyle = '#f8f9fb';
+        ctx.fillRect(0, 0, 256, 160);
+        // Browser chrome header
+        ctx.fillStyle = '#e7eaf0';
+        ctx.fillRect(0, 0, 256, 26);
+        ctx.fillStyle = '#d4d9e2';
+        ctx.fillRect(46, 7, 168, 12);
+        // Traffic dots
+        ['#d96c5a', '#dfb04a', '#5ca372'].forEach((col, i) => {
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.arc(14 + i * 11, 13, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        // Content bars
+        ctx.fillStyle = '#1d4e89';
+        ctx.fillRect(20, 42, 92, 10);
+        ctx.fillStyle = '#cbd2dc';
+        ctx.fillRect(20, 62, 180, 7);
+        ctx.fillRect(20, 76, 148, 7);
+        ctx.fillRect(20, 90, 164, 7);
+        // Status row + progress bar
+        ctx.fillStyle = '#1e6f50';
+        ctx.fillRect(20, 114, 10, 10);
+        ctx.fillStyle = '#e1e5ec';
+        ctx.fillRect(36, 115, 188, 8);
+        ctx.fillStyle = '#1d4e89';
+        ctx.fillRect(36, 115, Math.max(12, Math.round(188 * progress)), 8);
+        // Blinking terminal cursor
+        if (cursorOn) {
+          ctx.fillStyle = '#1c1b18';
+          ctx.fillRect(20, 136, 9, 12);
+        }
+        ctx.fillStyle = '#9aa3b2';
+        ctx.fillRect(34, 140, 84, 5);
+      }
+
+      // --- Architectural Diorama Builder ---
       async function initThree() {
         if (!THREE) {
           try {
@@ -2556,325 +2701,766 @@
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         renderer.setSize(window.innerWidth, window.innerHeight);
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.04;
+        renderer.toneMappingExposure = 1.06;
 
         scene = new THREE.Scene();
-        camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 0.1, 100);
         applyCameraPreset(chapterCamPresets[0]);
         Object.assign(camCurrent, camTarget);
         Object.assign(orbitCurr, orbitGoal);
 
-        // Soft Studio Daylight Lighting
-        const hemi = new THREE.HemisphereLight(0xffffff, 0xe6e1d6, 1.38);
+        // Soft Studio Daylight Lighting (harmonizes with light architectural editorial UI)
+        const hemiColor = getCSSColorHex('--surface', 0xffffff);
+        const groundColor = getCSSColorHex('--surface-alt', 0xe6e1d6);
+        const hemi = new THREE.HemisphereLight(hemiColor, groundColor, 1.32);
         scene.add(hemi);
 
-        const keyLight = new THREE.DirectionalLight(0xfffdf8, 1.15);
-        keyLight.position.set(10, 14, 12);
+        const keyLight = new THREE.DirectionalLight(0xfffaf0, 1.18);
+        keyLight.position.set(9, 14, 11);
         scene.add(keyLight);
 
-        const rimLight = new THREE.DirectionalLight(0xd7e6f7, 0.52);
-        rimLight.position.set(-10, 6, -8);
+        const rimLight = new THREE.DirectionalLight(0xd9e6f6, 0.54);
+        rimLight.position.set(-10, 7, -9);
         scene.add(rimLight);
 
         rootGroup = new THREE.Group();
         scene.add(rootGroup);
 
-        // Studio Floor Grid & Contact Plate
-        const floorGrid = new THREE.GridHelper(16, 16, 0xcfc9bc, 0xe4dfd5);
-        floorGrid.position.y = -4.65;
+        // Shared Studio Materials
+        const mPlinthLight = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.78, metalness: 0.04 });
+        const mPlinthTrim  = new THREE.MeshStandardMaterial({ color: 0xd8d2c6, roughness: 0.55, metalness: 0.12 });
+        const mBrass       = new THREE.MeshStandardMaterial({ color: 0xc8963e, roughness: 0.28, metalness: 0.78 });
+        const mSteel       = new THREE.MeshStandardMaterial({ color: 0x5c636e, roughness: 0.36, metalness: 0.65 });
+        const mSteelLight  = new THREE.MeshStandardMaterial({ color: 0x9aa2ad, roughness: 0.32, metalness: 0.55 });
+        const mCharcoal    = new THREE.MeshStandardMaterial({ color: 0x2f333a, roughness: 0.58, metalness: 0.28 });
+        const mOak         = new THREE.MeshStandardMaterial({ color: 0xc59f72, roughness: 0.68, metalness: 0.03 });
+        const mWalnut      = new THREE.MeshStandardMaterial({ color: 0x6f5138, roughness: 0.65, metalness: 0.05 });
+        const mCreamWall   = new THREE.MeshStandardMaterial({ color: 0xeeebe3, roughness: 0.85, metalness: 0.02 });
+        const mGlass       = new THREE.MeshPhysicalMaterial({
+          color: 0xe8f1f8,
+          transparent: true,
+          opacity: 0.26,
+          roughness: 0.08,
+          metalness: 0.05,
+          clearcoat: 0.9,
+          clearcoatRoughness: 0.08,
+          side: THREE.DoubleSide
+        });
+
+        // Subtle Drafting Floor Grid beneath L5
+        const floorGrid = new THREE.GridHelper(14, 14, 0xd4cec2, 0xe7e3da);
+        floorGrid.position.y = -3.72;
         rootGroup.add(floorGrid);
 
-        const contactPlate = new THREE.Mesh(
-          new THREE.CircleGeometry(4.4, 48),
-          new THREE.MeshBasicMaterial({ color: 0xddd9d0, transparent: true, opacity: 0.22 })
-        );
-        contactPlate.rotation.x = -Math.PI / 2;
-        contactPlate.position.y = -4.66;
-        rootGroup.add(contactPlate);
-
-        // Helper for frosted drafting slab
-        function createGlassSlab(width, depth, thickness, accentHex, opacity = 0.78) {
+        // Helper: Architectural Plinth Base with Trim
+        function createPlinth(width, depth, accentHex, floorColor) {
           const g = new THREE.Group();
-          const geo = new THREE.BoxGeometry(width, thickness, depth);
-          const mat = new THREE.MeshPhysicalMaterial({
-            color: 0xffffff,
-            transparent: true,
-            opacity,
-            roughness: 0.24,
-            metalness: 0.04,
-            clearcoat: 0.65,
-            clearcoatRoughness: 0.18
+          const deck = new THREE.Mesh(
+            new THREE.BoxGeometry(width, 0.16, depth),
+            floorColor ? new THREE.MeshStandardMaterial({ color: floorColor, roughness: 0.8, metalness: 0.04 }) : mPlinthLight
+          );
+          deck.position.y = 0;
+          g.add(deck);
+
+          const trim = new THREE.Mesh(
+            new THREE.BoxGeometry(width + 0.06, 0.045, depth + 0.06),
+            mPlinthTrim
+          );
+          trim.position.y = -0.06;
+          g.add(trim);
+
+          // Front accent strip indicating station color
+          const stripe = new THREE.Mesh(
+            new THREE.BoxGeometry(width * 0.86, 0.025, 0.05),
+            new THREE.MeshStandardMaterial({ color: accentHex, roughness: 0.45 })
+          );
+          stripe.position.set(0, 0.09, depth / 2 - 0.06);
+          g.add(stripe);
+
+          // Invisible enlarged click hitbox deck
+          return { group: g, deck };
+        }
+
+        function tagHitbox(group, layerNum) {
+          group.traverse(child => {
+            if (child.isMesh) {
+              child.userData.layerNum = layerNum;
+              hitMeshes.push(child);
+            }
           });
-          const slab = new THREE.Mesh(geo, mat);
-          g.add(slab);
-
-          const edges = new THREE.EdgesGeometry(geo);
-          const line = new THREE.LineSegments(
-            edges,
-            new THREE.LineBasicMaterial({ color: accentHex, transparent: true, opacity: 0.72 })
-          );
-          g.add(line);
-
-          // Corner architectural tick pins
-          const pinGeo = new THREE.CylinderGeometry(0.045, 0.045, thickness + 0.08, 12);
-          const pinMat = new THREE.MeshStandardMaterial({ color: accentHex, roughness: 0.4 });
-          [
-            [-width / 2 + 0.18, -depth / 2 + 0.18],
-            [width / 2 - 0.18, -depth / 2 + 0.18],
-            [-width / 2 + 0.18, depth / 2 - 0.18],
-            [width / 2 - 0.18, depth / 2 - 0.18]
-          ].forEach(([px, pz]) => {
-            const p = new THREE.Mesh(pinGeo, pinMat);
-            p.position.set(px, 0, pz);
-            g.add(p);
-          });
-
-          return { group: g, mesh: slab, edgeLine: line };
         }
 
-        // Layer 1: User & HITL Takeover Plane
-        const l1 = createGlassSlab(4.6, 3.2, 0.14, 0x1e6f50, 0.80);
-        const l1Frame = new THREE.Mesh(
-          new THREE.BoxGeometry(1.9, 0.05, 1.15),
-          new THREE.MeshStandardMaterial({ color: 0x1e6f50, transparent: true, opacity: 0.18 })
-        );
-        l1Frame.position.set(-0.6, 0.11, 0);
-        l1.group.add(l1Frame);
+        // ============================================================
+        // L1: CREDENTIAL PROXY — "The Bank Vault Keybox"
+        // ============================================================
+        const l1Base = createPlinth(4.1, 2.5, 0x9a5b13, 0xf2eee6);
+        const l1 = l1Base.group;
 
-        const l1GateRing = new THREE.Mesh(
-          new THREE.TorusGeometry(0.46, 0.055, 16, 40),
-          new THREE.MeshStandardMaterial({ color: 0x1e6f50, roughness: 0.3, metalness: 0.15 })
-        );
-        l1GateRing.rotation.x = Math.PI / 2;
-        l1GateRing.position.set(0.95, 0.18, 0);
-        l1GateRing.name = 'l1-gate-ring';
-        l1.group.add(l1GateRing);
+        // Hollow steel vault shell (5 walls so interior keys stay visible)
+        const vX = -0.45, vY = 0.08;
+        const vaultBack  = new THREE.Mesh(new THREE.BoxGeometry(1.52, 1.04, 0.12), mSteel);
+        vaultBack.position.set(vX, vY + 0.52, -0.52);
+        const vaultLeft  = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.04, 1.12), mSteel);
+        vaultLeft.position.set(vX - 0.70, vY + 0.52, 0.0);
+        const vaultRight = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.04, 1.12), mSteel);
+        vaultRight.position.set(vX + 0.70, vY + 0.52, 0.0);
+        const vaultTop   = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.12, 1.12), mSteel);
+        vaultTop.position.set(vX, vY + 0.98, 0.0);
+        const vaultBot   = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.12, 1.12), mSteel);
+        vaultBot.position.set(vX, vY + 0.06, 0.0);
+        l1.add(vaultBack, vaultLeft, vaultRight, vaultTop, vaultBot);
 
-        const l1GateCore = new THREE.Mesh(
-          new THREE.OctahedronGeometry(0.18),
-          new THREE.MeshStandardMaterial({ color: 0x1e6f50, emissive: 0x1e6f50, emissiveIntensity: 0.25 })
+        // Soft velvet interior back panel
+        const velvet = new THREE.Mesh(
+          new THREE.BoxGeometry(1.24, 0.76, 0.04),
+          new THREE.MeshStandardMaterial({ color: 0x293b34, roughness: 0.92 })
         );
-        l1GateCore.position.set(0.95, 0.32, 0);
-        l1.group.add(l1GateCore);
+        velvet.position.set(vX, vY + 0.52, -0.44);
+        l1.add(velvet);
 
-        // Layer 2: Out-of-Model Safety & Approval Gate
-        const l2 = createGlassSlab(4.4, 3.0, 0.14, 0x1d4e89, 0.76);
-        const l2Ring = new THREE.Mesh(
-          new THREE.TorusGeometry(1.12, 0.095, 20, 56),
-          new THREE.MeshStandardMaterial({ color: 0x1d4e89, roughness: 0.28, metalness: 0.18 })
+        // Brass peg rack + 2 recognizable brass house keys locked inside
+        const rackBar = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.05, 0.08), mBrass);
+        rackBar.position.set(vX, vY + 0.76, -0.38);
+        l1.add(rackBar);
+
+        function buildBrassKey() {
+          const k = new THREE.Group();
+          const bow = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.022, 8, 18), mBrass);
+          bow.position.y = 0;
+          const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.34, 8), mBrass);
+          shaft.position.y = -0.24;
+          const bit1 = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.045, 0.022), mBrass);
+          bit1.position.set(0.042, -0.36, 0);
+          const bit2 = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.036, 0.022), mBrass);
+          bit2.position.set(0.032, -0.29, 0);
+          k.add(bow, shaft, bit1, bit2);
+          return k;
+        }
+        const key1 = buildBrassKey();
+        key1.position.set(vX - 0.22, vY + 0.68, -0.30);
+        const key2 = buildBrassKey();
+        key2.position.set(vX + 0.22, vY + 0.68, -0.30);
+        key2.rotation.z = 0.08;
+        l1.add(key1, key2);
+
+        // Hinged Vault Door on left edge
+        vaultDoorHinge = new THREE.Group();
+        vaultDoorHinge.position.set(vX - 0.68, vY + 0.52, 0.56);
+        const doorPlate = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.90, 0.10), mSteelLight);
+        doorPlate.position.set(0.68, 0, 0);
+        vaultDoorHinge.add(doorPlate);
+
+        // Brass frame bevel on door
+        const doorTrim = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.72, 0.03), mBrass);
+        doorTrim.position.set(0.68, 0, 0.05);
+        vaultDoorHinge.add(doorTrim);
+        const doorInner = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.60, 0.04), mSteel);
+        doorInner.position.set(0.68, 0, 0.055);
+        vaultDoorHinge.add(doorInner);
+
+        // Recessed brass wheel/dial + 4 spokes
+        const wheelGroup = new THREE.Group();
+        wheelGroup.position.set(0.86, 0, 0.11);
+        const wheelRim = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.022, 8, 20), mBrass);
+        wheelGroup.add(wheelRim);
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.05, 12), mBrass);
+        hub.rotation.x = Math.PI / 2;
+        wheelGroup.add(hub);
+        for (let i = 0; i < 4; i++) {
+          const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.28, 6), mBrass);
+          sp.rotation.z = (i * Math.PI) / 4;
+          wheelGroup.add(sp);
+        }
+        vaultDoorHinge.add(wheelGroup);
+
+        // Visible vertical key slot on door
+        const keySlotPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.03, 14), mBrass);
+        keySlotPlate.rotation.x = Math.PI / 2;
+        keySlotPlate.position.set(0.42, 0, 0.085);
+        const keySlotCut = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.085, 0.04), mCharcoal);
+        keySlotCut.position.set(0.42, 0, 0.09);
+        vaultDoorHinge.add(keySlotPlate, keySlotCut);
+
+        // Locking bolts along right edge of door
+        [-0.24, 0, 0.24].forEach(by => {
+          const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.12, 8), mBrass);
+          bolt.rotation.z = Math.PI / 2;
+          bolt.position.set(1.36, by, 0);
+          vaultDoorHinge.add(bolt);
+        });
+        // Hinge barrels
+        [-0.28, 0.28].forEach(hy => {
+          const hb = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.16, 10), mBrass);
+          hb.position.set(0, hy, 0.04);
+          vaultDoorHinge.add(hb);
+        });
+        vaultDoorHinge.rotation.y = -mech.vaultDoorAngle;
+        l1.add(vaultDoorHinge);
+
+        // Top vault status LED
+        const vaultLed = new THREE.Mesh(
+          new THREE.BoxGeometry(0.44, 0.045, 0.06),
+          new THREE.MeshStandardMaterial({ color: 0x1e6f50, emissive: 0x1e6f50, emissiveIntensity: 0.7 })
         );
-        l2Ring.rotation.x = Math.PI / 2;
-        l2Ring.position.y = 0.22;
-        l2Ring.name = 'l2-ring';
-        l2.group.add(l2Ring);
+        vaultLed.position.set(vX, vY + 1.07, 0.42);
+        l1.add(vaultLed);
 
-        for (let i = 0; i < 3; i++) {
-          const angle = (i / 3) * Math.PI * 2 + 0.4;
-          const shield = new THREE.Mesh(
-            new THREE.BoxGeometry(0.28, 0.24, 0.28),
-            new THREE.MeshStandardMaterial({ color: 0x1d4e89, transparent: true, opacity: 0.85, roughness: 0.35 })
-          );
-          shield.position.set(Math.cos(angle) * 1.12, 0.22, Math.sin(angle) * 1.12);
-          shield.rotation.y = angle;
-          l2.group.add(shield);
+        // Side brass dispensing slot + brushed tray
+        const slotBezel = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 0.48), mBrass);
+        slotBezel.position.set(vX + 0.77, vY + 0.34, 0.05);
+        l1.add(slotBezel);
+        const tray = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.04, 0.56), mSteelLight);
+        tray.position.set(vX + 1.38, vY + 0.24, 0.05);
+        l1.add(tray);
+
+        // Sliding glowing single-use brass pass token
+        passTokenGroup = new THREE.Group();
+        const tokenCard = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.045, 0.30), mBrass);
+        passTokenGlowMat = new THREE.MeshStandardMaterial({
+          color: 0xf4c95d,
+          emissive: 0xd99b26,
+          emissiveIntensity: 0.65,
+          roughness: 0.22,
+          metalness: 0.7
+        });
+        const tokenSeal = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.055, 18), passTokenGlowMat);
+        tokenSeal.position.set(0.08, 0.005, 0);
+        passTokenGroup.add(tokenCard, tokenSeal);
+        passTokenGroup.position.set(vX + 0.85, vY + 0.31, 0.05);
+        l1.add(passTokenGroup);
+
+        tagHitbox(l1, 1);
+
+        // ============================================================
+        // L2: DEDICATED BROWSER VM — "The Glass Office Pod"
+        // ============================================================
+        const l2Base = createPlinth(4.1, 2.5, 0x1d4e89, 0xebe8e0);
+        const l2 = l2Base.group;
+
+        // Solid cutaway back wall + acoustic panel slats
+        const pW = 2.4, pD = 1.65, pH = 1.18;
+        const backWall = new THREE.Mesh(new THREE.BoxGeometry(pW, pH, 0.09), mCreamWall);
+        backWall.position.set(0, 0.08 + pH / 2, -pD / 2 + 0.045);
+        l2.add(backWall);
+
+        // Subtle vertical acoustic slats on back wall
+        for (let sx = -0.95; sx <= 0.95; sx += 0.38) {
+          const slat = new THREE.Mesh(new THREE.BoxGeometry(0.05, pH - 0.16, 0.03), mOak);
+          slat.position.set(sx, 0.08 + pH / 2, -pD / 2 + 0.10);
+          l2.add(slat);
         }
 
-        // Layer 3: External Credential Proxy (Managed Agents Pattern)
-        const l3 = createGlassSlab(4.2, 2.9, 0.14, 0x9a5b13, 0.78);
-        const vaultBody = new THREE.Mesh(
-          new THREE.BoxGeometry(1.1, 0.56, 0.9),
-          new THREE.MeshStandardMaterial({ color: 0x9a5b13, roughness: 0.38, metalness: 0.14 })
+        // Glass side walls & partial front glass pane (open cutaway corner for visibility)
+        const glassLeft = new THREE.Mesh(new THREE.PlaneGeometry(pD, pH - 0.08), mGlass);
+        glassLeft.rotation.y = Math.PI / 2;
+        glassLeft.position.set(-pW / 2, 0.08 + pH / 2, 0);
+        const glassRight = new THREE.Mesh(new THREE.PlaneGeometry(pD, pH - 0.08), mGlass);
+        glassRight.rotation.y = Math.PI / 2;
+        glassRight.position.set(pW / 2, 0.08 + pH / 2, 0);
+        const glassFrontL = new THREE.Mesh(new THREE.PlaneGeometry(pW * 0.56, pH - 0.08), mGlass);
+        glassFrontL.position.set(-pW * 0.22, 0.08 + pH / 2, pD / 2);
+        l2.add(glassLeft, glassRight, glassFrontL);
+
+        // Charcoal-anodized mullion frame posts
+        [[-pW/2, -pD/2], [pW/2, -pD/2], [-pW/2, pD/2], [pW/2, pD/2], [pW*0.06, pD/2]].forEach(([mx, mz]) => {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.055, pH, 0.055), mCharcoal);
+          post.position.set(mx, 0.08 + pH / 2, mz);
+          l2.add(post);
+        });
+        // Roof cap frame + soft overhead strip
+        const roofRim = new THREE.Mesh(new THREE.BoxGeometry(pW + 0.08, 0.08, pD + 0.08), mCharcoal);
+        roofRim.position.set(0, 0.08 + pH + 0.02, 0);
+        l2.add(roofRim);
+        const roofCap = new THREE.Mesh(new THREE.BoxGeometry(pW - 0.14, 0.06, pD - 0.14), mCreamWall);
+        roofCap.position.set(0, 0.08 + pH + 0.05, 0);
+        l2.add(roofCap);
+        const podCeilingLed = new THREE.Mesh(
+          new THREE.BoxGeometry(1.1, 0.02, 0.16),
+          new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xdbeafe, emissiveIntensity: 0.9 })
         );
-        vaultBody.position.set(-0.85, 0.36, 0);
-        l3.group.add(vaultBody);
+        podCeilingLed.position.set(0, 0.08 + pH - 0.03, -0.05);
+        l2.add(podCeilingLed);
 
-        const vaultBand = new THREE.Mesh(
-          new THREE.BoxGeometry(1.16, 0.12, 0.96),
-          new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 })
-        );
-        vaultBand.position.set(-0.85, 0.36, 0);
-        l3.group.add(vaultBand);
-
-        // Placeholder token rings sent inward
-        for (let i = 0; i < 3; i++) {
-          const tok = new THREE.Mesh(
-            new THREE.TorusGeometry(0.18, 0.035, 12, 24),
-            new THREE.MeshStandardMaterial({ color: 0x1d4e89, roughness: 0.3 })
-          );
-          tok.rotation.x = Math.PI / 2;
-          tok.position.set(0.55 + i * 0.48, 0.24, 0);
-          l3.group.add(tok);
-        }
-
-        // Layer 4: Single-Assistant Runtime & Shared Memory
-        const l4 = createGlassSlab(4.4, 3.0, 0.14, 0x5a4e8c, 0.78);
-        const coreCube = new THREE.Mesh(
-          new THREE.BoxGeometry(0.92, 0.72, 0.92),
-          new THREE.MeshPhysicalMaterial({
-            color: 0x5a4e8c,
-            transparent: true,
-            opacity: 0.88,
-            roughness: 0.22,
-            clearcoat: 0.8
-          })
-        );
-        coreCube.position.y = 0.44;
-        coreCube.name = 'l4-core';
-        l4.group.add(coreCube);
-
-        const channelOrbit = new THREE.Mesh(
-          new THREE.TorusGeometry(1.25, 0.025, 10, 48),
-          new THREE.MeshBasicMaterial({ color: 0x5a4e8c, transparent: true, opacity: 0.5 })
-        );
-        channelOrbit.rotation.x = Math.PI / 2;
-        channelOrbit.position.y = 0.44;
-        l4.group.add(channelOrbit);
-
-        const satPositions = [[1.25, 0.44, 0], [-0.62, 0.44, 1.08], [-0.62, 0.44, -1.08]];
-        satPositions.forEach(([sx, sy, sz]) => {
-          const sat = new THREE.Mesh(
-            new THREE.SphereGeometry(0.14, 16, 16),
-            new THREE.MeshStandardMaterial({ color: 0x5a4e8c, emissive: 0x5a4e8c, emissiveIntensity: 0.18 })
-          );
-          sat.position.set(sx, sy, sz);
-          l4.group.add(sat);
+        // Miniature oak desk inside booth
+        const deskTop = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.07, 0.66), mOak);
+        deskTop.position.set(-0.22, 0.56, -0.26);
+        l2.add(deskTop);
+        [[-0.84, -0.52], [0.40, -0.52], [-0.84, 0.0], [0.40, 0.0]].forEach(([lx, lz]) => {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.02, 0.48, 8), mSteel);
+          leg.position.set(lx, 0.32, lz);
+          l2.add(leg);
         });
 
-        // Layer 5: Dedicated Cloud Browser VM + Egress Gate + MCP/Checkout Nodes
-        const l5 = createGlassSlab(5.0, 3.4, 0.16, 0x1c1b18, 0.84);
-        // Fixed command blocks (open, click, type)
-        [-1.3, -0.55, 0.2].forEach((bx, i) => {
-          const cmdBlock = new THREE.Mesh(
-            new THREE.BoxGeometry(0.55, 0.18, 0.42),
-            new THREE.MeshStandardMaterial({ color: i === 0 ? 0x1d4e89 : (i === 1 ? 0x5a4e8c : 0x1e6f50), roughness: 0.35 })
+        // Monitor with live animated CanvasTexture screen
+        const monBase = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.025, 0.20), mSteelLight);
+        monBase.position.set(-0.22, 0.61, -0.40);
+        const monNeck = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.18, 0.04), mSteelLight);
+        monNeck.position.set(-0.22, 0.70, -0.44);
+        const monFrame = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.46, 0.045), mCharcoal);
+        monFrame.position.set(-0.22, 0.88, -0.41);
+
+        const screenObj = makePodScreenCanvas();
+        podScreenCtx = screenObj.ctx;
+        drawPodScreen(podScreenCtx, 0.35, true);
+        podScreenTex = new THREE.CanvasTexture(screenObj.canvas);
+        const screenMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.68, 0.39),
+          new THREE.MeshBasicMaterial({ map: podScreenTex })
+        );
+        screenMesh.position.set(-0.22, 0.88, -0.382);
+        l2.add(monBase, monNeck, monFrame, screenMesh);
+
+        // Swivel chair silhouette
+        const chairG = new THREE.Group();
+        chairG.position.set(-0.22, 0.08, 0.30);
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.26, 8), mCharcoal);
+        stem.position.y = 0.16;
+        chairG.add(stem);
+        for (let i = 0; i < 5; i++) {
+          const ang = (i / 5) * Math.PI * 2;
+          const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.025, 0.03), mCharcoal);
+          spoke.position.set(Math.cos(ang) * 0.11, 0.04, Math.sin(ang) * 0.11);
+          spoke.rotation.y = -ang;
+          chairG.add(spoke);
+        }
+        const seat = new THREE.Mesh(
+          new THREE.BoxGeometry(0.38, 0.06, 0.36),
+          new THREE.MeshStandardMaterial({ color: 0x1d4e89, roughness: 0.72 })
+        );
+        seat.position.y = 0.31;
+        const back = new THREE.Mesh(
+          new THREE.BoxGeometry(0.36, 0.38, 0.06),
+          new THREE.MeshStandardMaterial({ color: 0x1d4e89, roughness: 0.72 })
+        );
+        back.position.set(0, 0.52, 0.16);
+        chairG.add(seat, back);
+        l2.add(chairG);
+
+        // Sealed cookie jar icon inside booth ("no raw cookies leave the booth")
+        const jarBody = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.11, 0.11, 0.20, 14),
+          new THREE.MeshStandardMaterial({ color: 0xf4eee4, roughness: 0.35 })
+        );
+        jarBody.position.set(0.76, 0.19, -0.25);
+        const jarLid = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.05, 14), mBrass);
+        jarLid.position.set(0.76, 0.31, -0.25);
+        l2.add(jarBody, jarLid);
+
+        tagHitbox(l2, 2);
+
+        // ============================================================
+        // L3: APPROVAL GATE & HARD BLOCKS — "The Turnpike Barrier"
+        // ============================================================
+        const l3Base = createPlinth(4.3, 2.5, 0xb63a2a, 0x43474d);
+        const l3 = l3Base.group;
+
+        // Dashed yellow/cream roadway lane markings
+        [-1.35, -0.45, 0.45, 1.35].forEach(dx => {
+          const dash = new THREE.Mesh(
+            new THREE.BoxGeometry(0.50, 0.015, 0.09),
+            new THREE.MeshStandardMaterial({ color: 0xf1ebd9, roughness: 0.85 })
           );
-          cmdBlock.position.set(bx, 0.18, 0.55);
-          l5.group.add(cmdBlock);
+          dash.position.set(dx, 0.088, 0);
+          l3.add(dash);
+        });
+        // Curb bumpers
+        [-0.95, 0.95].forEach(cz => {
+          const curb = new THREE.Mesh(
+            new THREE.BoxGeometry(3.8, 0.10, 0.16),
+            new THREE.MeshStandardMaterial({ color: 0xd8d3c8, roughness: 0.78 })
+          );
+          curb.position.set(0, 0.12, cz);
+          l3.add(curb);
         });
 
-        // Egress gate portal
-        const egressArch = new THREE.Mesh(
-          new THREE.TorusGeometry(0.56, 0.06, 12, 24, Math.PI),
-          new THREE.MeshStandardMaterial({ color: 0x9a5b13, roughness: 0.3 })
+        // Heavy pedestal housing on left side
+        const pedBase = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.14, 0.62), mCharcoal);
+        pedBase.position.set(-1.32, 0.15, 0.0);
+        const pedBody = new THREE.Mesh(
+          new THREE.BoxGeometry(0.46, 0.96, 0.46),
+          new THREE.MeshStandardMaterial({ color: 0xdca030, roughness: 0.42, metalness: 0.25 })
         );
-        egressArch.position.set(2.35, 0.12, 0);
-        egressArch.rotation.y = Math.PI / 2;
-        l5.group.add(egressArch);
+        pedBody.position.set(-1.32, 0.68, 0.0);
+        const pedFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.12, 16), mSteel);
+        pedFlange.rotation.x = Math.PI / 2;
+        pedFlange.position.set(-1.32, 0.92, 0.26);
+        l3.add(pedBase, pedBody, pedFlange);
 
-        // Stylized MCP connector cluster & virtual card slab outside egress
-        const mcpCluster = new THREE.Mesh(
-          new THREE.IcosahedronGeometry(0.24, 0),
-          new THREE.MeshStandardMaterial({ color: 0x1d4e89, roughness: 0.3 })
+        // Signal beacon housing (Green = Open, Red/Amber = Blocked)
+        const beaconBox = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.42, 0.22), mCharcoal);
+        beaconBox.position.set(-1.32, 1.38, 0.0);
+        const beaconPole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.22, 8), mSteel);
+        beaconPole.position.set(-1.32, 1.18, 0.0);
+        barrierGreenMat = new THREE.MeshStandardMaterial({ color: 0x1e6f50, emissive: 0x1e6f50, emissiveIntensity: 0.9 });
+        barrierRedMat = new THREE.MeshStandardMaterial({ color: 0xb63a2a, emissive: 0xd9482f, emissiveIntensity: 0.1 });
+        const greenLens = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 12), barrierGreenMat);
+        greenLens.position.set(-1.32, 1.47, 0.10);
+        const redLens = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 12), barrierRedMat);
+        redLens.position.set(-1.32, 1.29, 0.10);
+        l3.add(beaconPole, beaconBox, greenLens, redLens);
+
+        // Soft amber pulse ring for blocked state (gentle low-frequency pulse)
+        barrierPulseRing = new THREE.Mesh(
+          new THREE.TorusGeometry(0.32, 0.03, 10, 28),
+          new THREE.MeshBasicMaterial({ color: 0xe69f28, transparent: true, opacity: 0.0 })
         );
-        mcpCluster.position.set(3.25, 0.48, -0.65);
-        l5.group.add(mcpCluster);
+        barrierPulseRing.position.set(-1.32, 1.29, 0.08);
+        l3.add(barrierPulseRing);
 
-        const cardMesh = new THREE.Mesh(
-          new THREE.BoxGeometry(0.7, 0.06, 0.44),
-          new THREE.MeshStandardMaterial({ color: 0x1e6f50, roughness: 0.3, metalness: 0.2 })
+        // Hinged striped red-and-white barrier arm
+        barrierArmHinge = new THREE.Group();
+        barrierArmHinge.position.set(-1.32, 0.92, 0.29);
+        const segCount = 9;
+        const segLen = 0.24;
+        const matRed = new THREE.MeshStandardMaterial({ color: 0xc23b22, roughness: 0.38 });
+        const matWhite = new THREE.MeshStandardMaterial({ color: 0xf8f7f4, roughness: 0.38 });
+        for (let i = 0; i < segCount; i++) {
+          const seg = new THREE.Mesh(
+            new THREE.BoxGeometry(segLen, 0.11, 0.07),
+            i % 2 === 0 ? matRed : matWhite
+          );
+          seg.position.set(i * segLen + segLen * 0.5, 0, 0);
+          barrierArmHinge.add(seg);
+        }
+        // Counterweight tail behind pivot
+        const tail = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.17, 0.12), mCharcoal);
+        tail.position.set(-0.26, 0, 0);
+        barrierArmHinge.add(tail);
+        barrierArmHinge.rotation.z = mech.barrierAngle;
+        l3.add(barrierArmHinge);
+
+        // Right-side tip catch fork post
+        const catchPost = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.045, 0.84, 8), mSteel);
+        catchPost.position.set(0.80, 0.49, 0.29);
+        const catchFork = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.14), mCharcoal);
+        catchFork.position.set(0.80, 0.86, 0.29);
+        l3.add(catchPost, catchFork);
+
+        tagHitbox(l3, 3);
+
+        // ============================================================
+        // L4: PROMPT-INJECTION DEFENSE — "The Mailroom X-Ray Scanner"
+        // ============================================================
+        const l4Base = createPlinth(4.3, 2.5, 0x5a4e8c, 0xefece5);
+        const l4 = l4Base.group;
+
+        // Conveyor belt assembly
+        conveyorTex = makeConveyorTexture(THREE);
+        const beltTop = new THREE.Mesh(
+          new THREE.BoxGeometry(3.2, 0.09, 0.72),
+          new THREE.MeshStandardMaterial({ map: conveyorTex, roughness: 0.75 })
         );
-        cardMesh.position.set(3.25, 0.25, 0.65);
-        cardMesh.rotation.z = 0.08;
-        l5.group.add(cardMesh);
+        beltTop.position.set(-0.1, 0.56, 0);
+        l4.add(beltTop);
+        // Side rails
+        [-0.39, 0.39].forEach(rz => {
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(3.24, 0.14, 0.06), mSteelLight);
+          rail.position.set(-0.1, 0.56, rz);
+          l4.add(rail);
+        });
+        // End rollers
+        [-1.70, 1.50].forEach(rx => {
+          const roller = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.74, 14), mSteel);
+          roller.rotation.x = Math.PI / 2;
+          roller.position.set(rx, 0.56, 0);
+          l4.add(roller);
+        });
+        // Support legs
+        [[-1.35, -0.32], [-1.35, 0.32], [1.15, -0.32], [1.15, 0.32]].forEach(([lx, lz]) => {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.48, 0.08), mSteel);
+          leg.position.set(lx, 0.32, lz);
+          l4.add(leg);
+        });
 
-        // Register Slabs
-        slabGroups = [
-          { num: 1, baseY: 3.2, obj: l1 },
-          { num: 2, baseY: 1.6, obj: l2 },
-          { num: 3, baseY: 0.0, obj: l3 },
-          { num: 4, baseY: -1.6, obj: l4 },
-          { num: 5, baseY: -3.2, obj: l5 }
+        // Arch X-Ray Scanner Tunnel centered over belt
+        const archOuterL = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.62, 0.16), mCreamWall);
+        archOuterL.position.set(-0.15, 0.87, -0.50);
+        const archOuterR = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.62, 0.16), mCreamWall);
+        archOuterR.position.set(-0.15, 0.87, 0.50);
+        const archTop = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.18, 1.20), mSteel);
+        archTop.position.set(-0.15, 1.27, 0);
+        const scanWindow = new THREE.Mesh(
+          new THREE.BoxGeometry(0.62, 0.32, 0.03),
+          new THREE.MeshPhysicalMaterial({ color: 0x5a4e8c, transparent: true, opacity: 0.32, roughness: 0.1 })
+        );
+        scanWindow.position.set(-0.15, 0.96, 0.58);
+        l4.add(archOuterL, archOuterR, archTop, scanWindow);
+
+        // Moving internal scan line bar
+        scannerScanBar = new THREE.Mesh(
+          new THREE.BoxGeometry(0.04, 0.04, 0.92),
+          new THREE.MeshBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.85 })
+        );
+        scannerScanBar.position.set(-0.15, 1.05, 0);
+        l4.add(scannerScanBar);
+
+        // Scanner roof status lamp
+        scannerLampMat = new THREE.MeshStandardMaterial({ color: 0x1e6f50, emissive: 0x1e6f50, emissiveIntensity: 0.8 });
+        const scanLamp = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.12, 12), scannerLampMat);
+        scanLamp.position.set(-0.15, 1.39, 0);
+        l4.add(scanLamp);
+
+        // Side diverter paddle & Quarantine Drop-Bin
+        diverterArm = new THREE.Group();
+        diverterArm.position.set(0.45, 0.66, -0.34);
+        const paddle = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.05), mBrass);
+        paddle.position.set(0.22, 0, 0);
+        diverterArm.add(paddle);
+        l4.add(diverterArm);
+
+        // Quarantine bin on plinth front side of tunnel exit
+        const binG = new THREE.Group();
+        binG.position.set(0.75, 0.08, 0.78);
+        const binMat = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.55 });
+        const bBot = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.05, 0.54), binMat);
+        bBot.position.y = 0.025;
+        const bF = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.34, 0.05), binMat);
+        bF.position.set(0, 0.19, 0.245);
+        const bB = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.24, 0.05), binMat);
+        bB.position.set(0, 0.14, -0.245);
+        const bL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.34, 0.54), binMat);
+        bL.position.set(-0.315, 0.19, 0);
+        const bR = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.34, 0.54), binMat);
+        bR.position.set(0.315, 0.19, 0);
+        binG.add(bBot, bF, bB, bL, bR);
+        l4.add(binG);
+
+        // Procedural miniature envelopes (clean white + flagged red)
+        function createEnvelope(isBad) {
+          const eg = new THREE.Group();
+          const bodyMat = new THREE.MeshStandardMaterial({
+            color: isBad ? 0xc93b2b : 0xffffff,
+            roughness: 0.55
+          });
+          const flapMat = new THREE.MeshStandardMaterial({
+            color: isBad ? 0x922318 : 0xe2e8f0,
+            roughness: 0.6
+          });
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.045, 0.24), bodyMat);
+          const flap = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.16, 3), flapMat);
+          flap.rotation.x = Math.PI / 2;
+          flap.scale.set(1, 1, 0.18);
+          flap.position.set(0, 0.025, -0.02);
+          eg.add(body, flap);
+          return eg;
+        }
+
+        envelopes = [
+          { isBad: false, x: -1.4,  z: 0,    y: 0.64, rotX: 0, rotZ: 0, diverted: false, falling: false, waitT: 0 },
+          { isBad: true,  x: -0.65, z: 0,    y: 0.64, rotX: 0, rotZ: 0, diverted: false, falling: false, waitT: 0 },
+          { isBad: false, x:  0.15, z: 0,    y: 0.64, rotX: 0, rotZ: 0, diverted: false, falling: false, waitT: 0 },
+          { isBad: false, x:  0.90, z: 0,    y: 0.64, rotX: 0, rotZ: 0, diverted: false, falling: false, waitT: 0 },
+          { isBad: true,  x: -2.1,  z: 0,    y: 0.64, rotX: 0, rotZ: 0, diverted: false, falling: false, waitT: 0 }
+        ].map(cfg => {
+          const mesh = createEnvelope(cfg.isBad);
+          mesh.position.set(cfg.x, cfg.y, cfg.z);
+          l4.add(mesh);
+          return { ...cfg, mesh };
+        });
+
+        tagHitbox(l4, 4);
+
+        // ============================================================
+        // L5: LIVE HUMAN TAKEOVER — "Control Console & Desk Lamp"
+        // ============================================================
+        const l5Base = createPlinth(4.1, 2.5, 0x1e6f50, 0xeae5dc);
+        const l5 = l5Base.group;
+
+        // Walnut desk slab atop plinth
+        const deskSlab = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.12, 1.85), mWalnut);
+        deskSlab.position.set(0, 0.14, 0);
+        l5.add(deskSlab);
+
+        // Sloped Control Console Housing
+        const consoleBase = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.30, 0.92), mCharcoal);
+        consoleBase.position.set(-0.35, 0.34, 0.08);
+        const consoleSlope = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.10, 0.78), mSteelLight);
+        consoleSlope.position.set(-0.35, 0.50, 0.12);
+        consoleSlope.rotation.x = 0.24;
+        l5.add(consoleBase, consoleSlope);
+
+        // Console indicator LED strip
+        consoleStatusMat = new THREE.MeshStandardMaterial({
+          color: 0x1e6f50,
+          emissive: 0x1e6f50,
+          emissiveIntensity: 0.5
+        });
+        const consoleLed = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.04, 0.06), consoleStatusMat);
+        consoleLed.position.set(-0.35, 0.54, -0.14);
+        l5.add(consoleLed);
+
+        // Physical Pilot Handoff Toggle Lever (hinged!)
+        const slotGroove = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, 0.36), mCharcoal);
+        slotGroove.position.set(-0.82, 0.55, 0.14);
+        l5.add(slotGroove);
+
+        takeoverLeverHinge = new THREE.Group();
+        takeoverLeverHinge.position.set(-0.82, 0.52, 0.14);
+        const leverShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.48, 10), mSteelLight);
+        leverShaft.position.y = 0.24;
+        const leverHandle = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.048, 0.048, 0.28, 12),
+          new THREE.MeshStandardMaterial({ color: 0x1e6f50, roughness: 0.35 })
+        );
+        leverHandle.rotation.z = Math.PI / 2;
+        leverHandle.position.y = 0.48;
+        takeoverLeverHinge.add(leverShaft, leverHandle);
+        takeoverLeverHinge.rotation.x = mech.leverAngle;
+        l5.add(takeoverLeverHinge);
+
+        // Steering Wheel / Pilot Handoff Dial on right side of console
+        takeoverWheel = new THREE.Group();
+        takeoverWheel.position.set(0.08, 0.62, 0.18);
+        takeoverWheel.rotation.x = 0.24 - Math.PI / 2;
+        const wRim = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.032, 10, 24), mCharcoal);
+        const wHub = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.05, 12), mBrass);
+        wHub.rotation.x = Math.PI / 2;
+        takeoverWheel.add(wRim, wHub);
+        for (let i = 0; i < 3; i++) {
+          const sp = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.21, 0.025), mSteelLight);
+          const a = (i / 3) * Math.PI * 2;
+          sp.position.set(Math.sin(a) * 0.105, Math.cos(a) * 0.105, 0);
+          sp.rotation.z = -a;
+          takeoverWheel.add(sp);
+        }
+        l5.add(takeoverWheel);
+
+        // Articulated Architect's Desk Lamp with Warm Spot Glow
+        const lampG = new THREE.Group();
+        lampG.position.set(1.08, 0.20, -0.32);
+        const lBase = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.31, 0.06, 18), mBrass);
+        lBase.position.y = 0.03;
+        const arm1 = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.68, 8), mSteel);
+        arm1.position.set(0.08, 0.34, 0);
+        arm1.rotation.z = -0.22;
+        const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 10), mBrass);
+        elbow.position.set(0.16, 0.66, 0);
+        const arm2 = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.66, 8), mSteel);
+        arm2.position.set(-0.12, 0.84, 0.06);
+        arm2.rotation.z = 1.02;
+        const shade = new THREE.Mesh(
+          new THREE.ConeGeometry(0.26, 0.30, 18, 1, true),
+          new THREE.MeshStandardMaterial({ color: 0x1e6f50, roughness: 0.42, metalness: 0.25, side: THREE.DoubleSide })
+        );
+        shade.position.set(-0.46, 0.90, 0.14);
+        shade.rotation.z = 0.48;
+
+        deskLampBulbMat = new THREE.MeshStandardMaterial({
+          color: 0xfff5d6,
+          emissive: 0xffc864,
+          emissiveIntensity: 0.4
+        });
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 12), deskLampBulbMat);
+        bulb.position.set(-0.50, 0.82, 0.15);
+
+        deskLampLight = new THREE.PointLight(0xffcf7a, 0.25, 3.6);
+        deskLampLight.position.set(-0.50, 0.78, 0.15);
+
+        lampG.add(lBase, arm1, elbow, arm2, shade, bulb, deskLampLight);
+        l5.add(lampG);
+
+        // Soft warm emissive pool disc cast on the console desk
+        deskPoolMat = new THREE.MeshBasicMaterial({
+          color: 0xffd584,
+          transparent: true,
+          opacity: 0.06
+        });
+        const lightPool = new THREE.Mesh(new THREE.CircleGeometry(0.85, 24), deskPoolMat);
+        lightPool.rotation.x = -Math.PI / 2;
+        lightPool.position.set(0.42, 0.21, -0.10);
+        l5.add(lightPool);
+
+        tagHitbox(l5, 5);
+
+        // Register all 5 stations into vertical cutaway stack
+        stationEntries = [
+          { num: 1, baseY:  3.10, group: l1, pinPos: new THREE.Vector3(2.25, 0.65, 0.2) },
+          { num: 2, baseY:  1.55, group: l2, pinPos: new THREE.Vector3(2.25, 0.65, 0.2) },
+          { num: 3, baseY:  0.00, group: l3, pinPos: new THREE.Vector3(2.32, 0.75, 0.2) },
+          { num: 4, baseY: -1.55, group: l4, pinPos: new THREE.Vector3(2.32, 0.75, 0.2) },
+          { num: 5, baseY: -3.10, group: l5, pinPos: new THREE.Vector3(2.25, 0.60, 0.2) }
         ];
 
-        slabGroups.forEach(entry => {
-          entry.obj.group.position.y = entry.baseY;
-          entry.obj.mesh.userData.layerNum = entry.num;
-          rootGroup.add(entry.obj.group);
+        stationEntries.forEach(entry => {
+          entry.group.position.y = entry.baseY;
+          rootGroup.add(entry.group);
         });
 
-        // Corner Vertical Architectural Guide Rails
-        [[-2.0, -1.3], [2.0, -1.3], [-2.0, 1.3], [2.0, 1.3]].forEach(([gx, gz]) => {
-          const pts = [new THREE.Vector3(gx, -3.2, gz), new THREE.Vector3(gx, 3.2, gz)];
-          const geo = new THREE.BufferGeometry().setFromPoints(pts);
-          const mat = new THREE.LineDashedMaterial({ color: 0x9c9689, dashSize: 0.18, gapSize: 0.14, transparent: true, opacity: 0.45 });
-          const line = new THREE.Line(geo, mat);
-          line.computeLineDistances();
-          rootGroup.add(line);
-          guideLines.push({ line, gx, gz });
+        // Subtle Architectural Brass/Slate Corner Riser Rods linking the cutaway floors
+        [[-1.95, -1.15], [1.95, -1.15]].forEach(([rx, rz]) => {
+          const rod = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.025, 0.025, 6.2, 8),
+            mPlinthTrim
+          );
+          rod.position.set(rx, 0, rz);
+          rootGroup.add(rod);
+          guideRails.push(rod);
         });
 
-        // Central Data-Packet Spline
-        const splineCurve = new THREE.CatmullRomCurve3([
-          new THREE.Vector3(0, -3.2, 0),
-          new THREE.Vector3(0.18, -1.6, 0.12),
-          new THREE.Vector3(-0.18, 0.0, -0.08),
-          new THREE.Vector3(0.12, 1.6, 0.1),
-          new THREE.Vector3(0, 3.2, 0)
-        ]);
-        const tubeGeo = new THREE.TubeGeometry(splineCurve, 48, 0.028, 8, false);
-        const tubeMat = new THREE.MeshBasicMaterial({ color: 0x1d4e89, transparent: true, opacity: 0.25 });
-        const splineTube = new THREE.Mesh(tubeGeo, tubeMat);
-        rootGroup.add(splineTube);
+        // Expose lightweight triangle counter for automated verification (no console spam)
+        window.__dioramaDebug = {
+          getTriangleCount: () => {
+            let tris = 0;
+            rootGroup.traverse(obj => {
+              if (obj.isMesh && obj.geometry) {
+                const g = obj.geometry;
+                tris += g.index ? g.index.count / 3 : (g.attributes.position ? g.attributes.position.count / 3 : 0);
+              }
+            });
+            return Math.round(tris);
+          },
+          getState: () => ({
+            barrierBlocked: mech.barrierBlocked,
+            barrierAngle: Number(mech.barrierAngle.toFixed(2)),
+            takeoverActive: mech.takeoverActive,
+            leverAngle: Number(mech.leverAngle.toFixed(2)),
+            currentChapter,
+            motionPaused
+          }),
+          triggerSim: triggerSimulation
+        };
 
-        // Ambient Packet Spheres
-        const pktGeo = new THREE.SphereGeometry(0.085, 14, 14);
-        [
-          { color: 0x1e6f50, speed: 0.16, offset: 0.0, dir: 1 },
-          { color: 0x1d4e89, speed: 0.13, offset: 0.35, dir: -1 },
-          { color: 0x5a4e8c, speed: 0.11, offset: 0.68, dir: 1 }
-        ].forEach(cfg => {
-          const m = new THREE.Mesh(pktGeo, new THREE.MeshBasicMaterial({ color: cfg.color }));
-          rootGroup.add(m);
-          ambientPackets.push({ mesh: m, ...cfg, curve: splineCurve });
-        });
-
-        // Active Simulation Packet & Shockwave Ring
-        simPacketMesh = new THREE.Mesh(
-          new THREE.SphereGeometry(0.16, 18, 18),
-          new THREE.MeshBasicMaterial({ color: 0x9a5b13 })
-        );
-        simPacketMesh.visible = false;
-        rootGroup.add(simPacketMesh);
-
-        simRingMesh = new THREE.Mesh(
-          new THREE.RingGeometry(0.24, 0.36, 32),
-          new THREE.MeshBasicMaterial({ color: 0x9a5b13, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
-        );
-        simRingMesh.rotation.x = -Math.PI / 2;
-        simRingMesh.visible = false;
-        rootGroup.add(simRingMesh);
-
-        // Pointer Interactions (Orbit + Parallax + Click Raycast)
+        // --- Pointer Interactions (Touch-Scroll Safe Orbit + Click Raycast) ---
         const raycaster = new THREE.Raycaster();
         const pointer = new THREE.Vector2();
 
         canvas.addEventListener('pointerdown', (e) => {
           isDragging = true;
+          touchAxisDecided = e.pointerType !== 'touch';
+          touchIsHorizontal = e.pointerType !== 'touch';
           pointerDownPos = { x: e.clientX, y: e.clientY };
           dragStart = { x: e.clientX, y: e.clientY, yaw: orbitGoal.yaw, pitch: orbitGoal.pitch };
         });
 
         window.addEventListener('pointermove', (e) => {
-          parallax.x = ((e.clientX / window.innerWidth) - 0.5) * 0.12;
-          parallax.y = ((e.clientY / window.innerHeight) - 0.5) * 0.08;
+          if (e.pointerType !== 'touch') {
+            parallax.x = ((e.clientX / window.innerWidth) - 0.5) * 0.10;
+            parallax.y = ((e.clientY / window.innerHeight) - 0.5) * 0.06;
+          }
 
           if (isDragging) {
             const dx = e.clientX - dragStart.x;
             const dy = e.clientY - dragStart.y;
-            orbitGoal.yaw = dragStart.yaw - dx * 0.0055;
-            orbitGoal.pitch = Math.max(0.08, Math.min(1.05, dragStart.pitch + dy * 0.0045));
+            if (!touchAxisDecided && Math.hypot(dx, dy) > 8) {
+              touchAxisDecided = true;
+              touchIsHorizontal = Math.abs(dx) > Math.abs(dy) * 1.25;
+            }
+            if (touchIsHorizontal) {
+              orbitGoal.yaw = dragStart.yaw - dx * 0.0055;
+              orbitGoal.pitch = Math.max(0.08, Math.min(0.95, dragStart.pitch + dy * 0.0042));
+            }
             return;
           }
 
-          // Hover raycast
+          if (e.pointerType === 'touch') return;
           const rect = canvas.getBoundingClientRect();
           pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
           pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
           raycaster.setFromCamera(pointer, camera);
-          const hits = raycaster.intersectObjects(slabGroups.map(s => s.obj.mesh), false);
-          hoveredSlab = hits.length ? hits[0].object.userData.layerNum : null;
-          canvas.style.cursor = hoveredSlab ? 'pointer' : 'grab';
-        });
+          const hits = raycaster.intersectObjects(hitMeshes, false);
+          hoveredStation = hits.length ? hits[0].object.userData.layerNum : null;
+          canvas.style.cursor = hoveredStation ? 'pointer' : 'grab';
+        }, { passive: true });
 
         window.addEventListener('pointerup', (e) => {
           if (!isDragging) return;
@@ -2882,12 +3468,14 @@
           const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
           if (dist < 6) {
             const rect = canvas.getBoundingClientRect();
-            pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-            pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-            raycaster.setFromCamera(pointer, camera);
-            const hits = raycaster.intersectObjects(slabGroups.map(s => s.obj.mesh), false);
-            if (hits.length) {
-              openLayerDrawer(hits[0].object.userData.layerNum);
+            if (e.clientY >= rect.top && e.clientY <= rect.bottom) {
+              pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+              pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+              raycaster.setFromCamera(pointer, camera);
+              const hits = raycaster.intersectObjects(hitMeshes, false);
+              if (hits.length) {
+                openLayerDrawer(hits[0].object.userData.layerNum);
+              }
             }
           }
         });
@@ -2903,7 +3491,7 @@
           }
         });
 
-        // Render Loop
+        // --- Animation Loop (Purposeful Mechanical Motion) ---
         const clock = new THREE.Clock();
         const projVec = new THREE.Vector3();
 
@@ -2912,80 +3500,168 @@
           const dt = Math.min(clock.getDelta(), 0.05);
           const elapsed = clock.elapsedTime;
 
-          // Smooth Exploded vs. Assembled interpolation
-          explodeFactor += (explodeGoal - explodeFactor) * Math.min(1, dt * 6);
-          const sepScale = 0.24 + 0.76 * explodeFactor;
-
-          slabGroups.forEach((s, idx) => {
-            const floatOffset = motionPaused ? 0 : Math.sin(elapsed * 0.9 + idx * 0.85) * 0.045;
-            s.obj.group.position.y = s.baseY * sepScale + floatOffset;
-            const targetOp = (activeLayer === s.num || hoveredSlab === s.num) ? 0.96 : 0.78;
-            s.obj.mesh.material.opacity += (targetOp - s.obj.mesh.material.opacity) * Math.min(1, dt * 10);
-          });
-
-          // Gentle internal motion
-          if (!motionPaused) {
-            const l4Core = rootGroup.getObjectByName('l4-core');
-            if (l4Core) l4Core.rotation.y += dt * 0.28;
-            const l2Ring = rootGroup.getObjectByName('l2-ring');
-            if (l2Ring) l2Ring.rotation.z -= dt * 0.14;
-            const l1Gate = rootGroup.getObjectByName('l1-gate-ring');
-            if (l1Gate) l1Gate.rotation.z += dt * 0.22;
+          // Simulation auto-reset countdown
+          if (mech.simState && mech.simState.timer < 900) {
+            mech.simState.timer -= dt;
+            if (mech.simState.timer <= 0) {
+              if (mech.simState.type === 'injection') {
+                setBarrierBlocked(false);
+                diverterGoal = 0.0;
+              }
+              if (mech.simState.type === 'poll') {
+                mech.vaultDoorGoal = 0.42;
+              }
+              mech.simState = null;
+            }
           }
 
-          // Update corner guide rails
-          guideLines.forEach(gl => {
-            gl.line.scale.y = sepScale;
+          // Smooth Exploded vs. Assembled cutaway tower
+          explodeFactor += (explodeGoal - explodeFactor) * Math.min(1, dt * 5.8);
+          const sepScale = 0.42 + 0.58 * explodeFactor;
+          stationEntries.forEach(s => {
+            s.group.position.y = s.baseY * sepScale;
           });
-          splineTube.scale.y = sepScale;
+          guideRails.forEach(r => { r.scale.y = sepScale; });
 
-          // Ambient packets
-          ambientPackets.forEach(p => {
-            if (!motionPaused) {
-              p.offset = (p.offset + dt * p.speed * p.dir + 1) % 1;
-            }
-            const pt = p.curve.getPointAt(p.offset);
-            p.mesh.position.set(pt.x, pt.y * sepScale, pt.z);
-          });
+          // L1: Vault door hinge & sliding glowing brass pass token
+          mech.vaultDoorAngle += (mech.vaultDoorGoal - mech.vaultDoorAngle) * Math.min(1, dt * 5.0);
+          if (vaultDoorHinge) vaultDoorHinge.rotation.y = -mech.vaultDoorAngle;
 
-          // Active user-triggered simulation packet
-          if (activeSim && simPacketMesh) {
-            if (!activeSim.paused) {
-              activeSim.t += dt * 0.34;
+          if (!motionPaused || mech.tokenBoost > 0.01) {
+            const speed = mech.tokenBoost > 0.01 ? 0.65 : 0.34;
+            mech.tokenSlide = (mech.tokenSlide + dt * speed) % 1.0;
+            mech.tokenBoost = Math.max(0, mech.tokenBoost - dt * 0.45);
+          }
+          if (passTokenGroup) {
+            const slideEased = Math.sin(mech.tokenSlide * Math.PI); // smoothly slides out and retracts
+            passTokenGroup.position.x = 0.35 + slideEased * 0.85;
+            if (passTokenGlowMat) {
+              passTokenGlowMat.emissiveIntensity = 0.35 + slideEased * 0.75;
             }
-            const simCurve = new THREE.CatmullRomCurve3(activeSim.waypoints);
-            const clampedT = Math.min(activeSim.t, 1);
-            const pos = simCurve.getPointAt(clampedT);
-            simPacketMesh.position.copy(pos);
+          }
 
-            if (activeSim.type === 'injection' && activeSim.t >= activeSim.bounceAt && !activeSim.ringTriggered) {
-              activeSim.ringTriggered = true;
-              simRingMesh.position.set(0, 1.6 * sepScale + 0.16, 0);
-              simRingMesh.scale.set(1, 1, 1);
-              simRingMesh.material.opacity = 0.9;
-              simRingMesh.visible = true;
+          // L2: Subtle blinking cursor & progress bar on Glass Office Pod monitor
+          if (!motionPaused && podScreenCtx && podScreenTex) {
+            mech.screenBlinkT += dt;
+            mech.screenProgress = (mech.screenProgress + dt * 0.14) % 1.0;
+            if (mech.screenBlinkT > 0.12) {
+              mech.screenBlinkT = 0;
+              const cursorOn = Math.floor(elapsed * 1.4) % 2 === 0;
+              drawPodScreen(podScreenCtx, mech.screenProgress, cursorOn);
+              podScreenTex.needsUpdate = true;
             }
-            if (simRingMesh.visible) {
-              simRingMesh.scale.x += dt * 2.8;
-              simRingMesh.scale.y += dt * 2.8;
-              simRingMesh.material.opacity = Math.max(0, simRingMesh.material.opacity - dt * 1.1);
-              if (simRingMesh.material.opacity <= 0.01) simRingMesh.visible = false;
-            }
+          }
 
-            if (activeSim.type === 'checkout' && !activeSim.paused && !activeSim.approvedOnce && activeSim.t >= activeSim.freezeAt) {
-              activeSim.paused = true;
-              activeSim.approvedOnce = true;
-              showToast('Paused at Layer 1: Explicit approval required (action, destination, content). Single-use virtual card ready.', 'hard', { showApprove: true, sticky: true });
-            }
+          // L3: Turnpike Barrier hinge rotation + signal beacon + soft amber pulse (<1Hz)
+          mech.barrierAngle += (mech.barrierGoal - mech.barrierAngle) * Math.min(1, dt * 6.5);
+          if (barrierArmHinge) barrierArmHinge.rotation.z = mech.barrierAngle;
 
-            if (activeSim.t >= 1) {
-              simPacketMesh.visible = false;
-              activeSim = null;
+          const isDown = mech.barrierBlocked;
+          if (barrierGreenMat && barrierRedMat) {
+            barrierGreenMat.emissiveIntensity = isDown ? 0.08 : 0.95;
+            barrierRedMat.emissiveIntensity = isDown ? 0.95 : 0.08;
+          }
+          if (barrierPulseRing) {
+            if (isDown && !motionPaused) {
+              mech.pulseTime += dt;
+              const wave = 0.5 + 0.5 * Math.sin(mech.pulseTime * 5.2); // ~0.83 Hz soft pulse
+              barrierPulseRing.material.opacity = 0.22 + wave * 0.52;
+              const sc = 0.92 + wave * 0.38;
+              barrierPulseRing.scale.set(sc, sc, 1);
+            } else if (isDown) {
+              barrierPulseRing.material.opacity = 0.45;
+              barrierPulseRing.scale.set(1.05, 1.05, 1);
+            } else {
+              barrierPulseRing.material.opacity = 0.0;
             }
+          }
+
+          // L4: Mailroom conveyor belt scrolling + envelope transit + quarantine tilt/drop
+          if (!motionPaused && conveyorTex) {
+            conveyorTex.offset.x -= dt * 0.48;
+          }
+          if (scannerScanBar && !motionPaused) {
+            scannerScanBar.position.y = 0.94 + Math.sin(elapsed * 2.1) * 0.14;
+          }
+          if (scannerLampMat) {
+            if (mech.injectionSurge > 0.05) {
+              mech.injectionSurge = Math.max(0, mech.injectionSurge - dt * 0.35);
+              scannerLampMat.color.setHex(0xc93b2b);
+              scannerLampMat.emissive.setHex(0xc93b2b);
+              scannerLampMat.emissiveIntensity = 1.0;
+            } else {
+              scannerLampMat.color.setHex(0x1e6f50);
+              scannerLampMat.emissive.setHex(0x1e6f50);
+              scannerLampMat.emissiveIntensity = 0.72;
+            }
+          }
+          if (diverterArm) {
+            diverterArm.rotation.y += (diverterGoal - diverterArm.rotation.y) * Math.min(1, dt * 8.0);
+          }
+
+          if (!motionPaused) {
+            envelopes.forEach(env => {
+              if (env.waitT > 0) {
+                env.waitT -= dt;
+                if (env.waitT <= 0) {
+                  env.x = -1.65;
+                  env.y = 0.64;
+                  env.z = 0;
+                  env.rotX = 0;
+                  env.rotZ = 0;
+                  env.diverted = false;
+                  env.falling = false;
+                }
+              } else if (!env.falling) {
+                env.x += dt * 0.56;
+                if (env.isBad && env.x >= 0.42 && !env.diverted) {
+                  env.diverted = true;
+                  env.falling = true;
+                  diverterGoal = 0.55;
+                  mech.injectionSurge = Math.max(mech.injectionSurge, 0.75);
+                }
+                if (!env.isBad && env.x > 1.48) {
+                  env.x = -1.65;
+                }
+              } else {
+                // Tilt & drop red envelope into quarantine bin
+                env.x = Math.min(0.75, env.x + dt * 0.55);
+                env.z = Math.min(0.78, env.z + dt * 1.15);
+                env.y = Math.max(0.24, env.y - dt * 0.92);
+                env.rotX = Math.min(0.85, env.rotX + dt * 1.8);
+                env.rotZ = Math.min(0.32, env.rotZ + dt * 0.9);
+                if (env.y <= 0.245) {
+                  env.waitT = 1.6;
+                  if (!mech.simState || mech.simState.type !== 'injection') {
+                    diverterGoal = 0.0;
+                  }
+                }
+              }
+              env.mesh.position.set(env.x, env.y, env.z);
+              env.mesh.rotation.set(env.rotX, 0, env.rotZ);
+            });
+          }
+
+          // L5: Human Takeover toggle lever, steering wheel & warm desk lamp glow
+          mech.leverAngle += (mech.leverGoal - mech.leverAngle) * Math.min(1, dt * 6.2);
+          mech.lampGlow += (mech.lampGoal - mech.lampGlow) * Math.min(1, dt * 4.5);
+          if (takeoverLeverHinge) takeoverLeverHinge.rotation.x = mech.leverAngle;
+          if (takeoverWheel && !motionPaused) {
+            const targetW = mech.takeoverActive ? 0.35 : 0.0;
+            takeoverWheel.rotation.z += (targetW - takeoverWheel.rotation.z) * Math.min(1, dt * 3.0);
+          }
+          if (deskLampLight) deskLampLight.intensity = 0.25 + mech.lampGlow * 2.4;
+          if (deskLampBulbMat) deskLampBulbMat.emissiveIntensity = 0.35 + mech.lampGlow * 1.35;
+          if (deskPoolMat) deskPoolMat.opacity = 0.05 + mech.lampGlow * 0.24;
+          if (consoleStatusMat) {
+            const cHex = mech.takeoverActive ? 0xe59f24 : 0x1e6f50;
+            consoleStatusMat.color.setHex(cHex);
+            consoleStatusMat.emissive.setHex(cHex);
+            consoleStatusMat.emissiveIntensity = mech.takeoverActive ? 0.95 : 0.5;
           }
 
           // Smooth Camera Orbit + Subtle Parallax
-          const lerpRate = Math.min(1, dt * 5.2);
+          const lerpRate = Math.min(1, dt * 5.0);
           camCurrent.x += (camTarget.x - camCurrent.x) * lerpRate;
           camCurrent.y += (camTarget.y - camCurrent.y) * lerpRate;
           camCurrent.z += (camTarget.z - camCurrent.z) * lerpRate;
@@ -3003,22 +3679,59 @@
 
           renderer.render(scene, camera);
 
-          // Project crisp HTML layer pins to screen space
+          // Project crisp HTML callout pins with clamping & anti-overlap push
           const w = window.innerWidth;
-          const h = window.innerHeight <= 768 ? window.innerHeight * 0.46 : window.innerHeight;
-          slabGroups.forEach((s, i) => {
+          const isMob = w <= 768;
+          const h = isMob ? window.innerHeight * 0.46 : window.innerHeight;
+          const topPad = isMob ? 62 : 70;
+          const botPad = isMob ? 12 : 84;
+          const projected = [];
+
+          stationEntries.forEach((s, i) => {
             const pin = pinEls[i];
             if (!pin) return;
-            projVec.set(s.num === 5 ? 2.65 : 2.38, s.obj.group.position.y + 0.08, 0.2);
+            projVec.set(s.pinPos.x, s.group.position.y + s.pinPos.y, s.pinPos.z);
             projVec.project(camera);
             if (projVec.z > 1) {
               pin.style.opacity = '0';
               return;
             }
-            const sx = (projVec.x * 0.5 + 0.5) * w;
-            const sy = (-projVec.y * 0.5 + 0.5) * h;
-            pin.style.opacity = '1';
-            pin.style.transform = `translate3d(${Math.round(sx)}px, ${Math.round(sy - 14)}px, 0)`;
+            const pw = pin.offsetWidth || (isMob ? 36 : 165);
+            const ph = pin.offsetHeight || 28;
+            let sx = (projVec.x * 0.5 + 0.5) * w;
+            let sy = (-projVec.y * 0.5 + 0.5) * h - ph * 0.5;
+            sx = Math.max(8, Math.min(w - pw - 8, sx));
+            sy = Math.max(topPad, Math.min(h - ph - botPad, sy));
+            projected.push({ pin, sx, sy, ph });
+          });
+
+          // Vertical anti-overlap pass
+          projected.sort((a, b) => a.sy - b.sy);
+          for (let i = 1; i < projected.length; i++) {
+            const prev = projected[i - 1];
+            const curr = projected[i];
+            const minGap = prev.ph + 6;
+            if (curr.sy - prev.sy < minGap) {
+              curr.sy = prev.sy + minGap;
+            }
+          }
+          // Bottom clamp reverse pass
+          for (let i = projected.length - 1; i >= 0; i--) {
+            const curr = projected[i];
+            const maxBottom = h - curr.ph - botPad;
+            if (curr.sy > maxBottom) curr.sy = maxBottom;
+            if (i > 0) {
+              const prev = projected[i - 1];
+              const minGap = prev.ph + 6;
+              if (curr.sy - prev.sy < minGap) {
+                prev.sy = Math.max(topPad, curr.sy - minGap);
+              }
+            }
+          }
+
+          projected.forEach(p => {
+            p.pin.style.opacity = '1';
+            p.pin.style.transform = `translate3d(${Math.round(p.sx)}px, ${Math.round(p.sy)}px, 0)`;
           });
         }
 
@@ -3054,7 +3767,7 @@
         }
       }
 
-      // IntersectionObserver reveals & chapter tracking (always reliable fallback)
+      // IntersectionObserver reveals & chapter tracking (reliable fallback)
       const io = new IntersectionObserver((entries) => {
         entries.forEach(entry => {
           if (entry.isIntersecting) {
@@ -3073,7 +3786,7 @@
       }, { rootMargin: '-35% 0px -45% 0px', threshold: 0 });
       chapters.forEach(ch => chapterIO.observe(ch));
 
-      // Enhance with GSAP ScrollTrigger if CDN loaded cleanly
+      // Enhance with GSAP ScrollTrigger camera choreography when CDN loads
       if (typeof window.gsap !== 'undefined' && typeof window.ScrollTrigger !== 'undefined') {
         window.gsap.registerPlugin(window.ScrollTrigger);
         chapters.forEach(ch => {
@@ -3086,6 +3799,17 @@
             onEnterBack: () => setActiveChapter(chNum)
           });
         });
+        // Smooth ScrollTrigger scrub when overview scrolls into stations
+        const trustSec = document.getElementById('trust-diagram');
+        if (trustSec) {
+          window.ScrollTrigger.create({
+            trigger: trustSec,
+            start: 'top 60%',
+            end: 'bottom 40%',
+            onEnter: () => setActiveChapter(0),
+            onEnterBack: () => setActiveChapter(0)
+          });
+        }
       }
 
       initThree();
